@@ -5,6 +5,9 @@ Webová aplikácia na tipovanie futbalových výsledkov v komunitách priateľov
 
 Tím: Peter Duška, Radoslav Dujava, Matúš Nemčík
 
+## Zverejnené na
+https://sport-connect-k5lj.onrender.com
+
 ## Technológie
 
 | Časť | Technológia |
