@@ -12,7 +12,7 @@
     <h2>{{ user.nickname }}</h2>
     <div class="muted small">{{ user.email }}{% if user.location %} · {{ user.location }}{% endif %}</div>
   </div>
-  {% if not editing %}<a class="btn secondary sm" href="?edit=1">{% icon "edit" %}Edit</a>{% endif %}
+  {% if not editing %}<a class="btn sm" href="?edit=1">{% icon "edit" %}Edit profile</a>{% endif %}
 </div>
 
 {% if editing %}

@@ -265,3 +265,11 @@
     });
   });
 })();
+
+// Filter dropdown on Matches: close when clicking outside or pressing Escape.
+(function () {
+  var f = document.querySelector("[data-filter]");
+  if (!f) return;
+  document.addEventListener("click", function (e) { if (f.open && !f.contains(e.target)) f.open = false; });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") f.open = false; });
+})();

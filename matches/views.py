@@ -33,6 +33,17 @@ def _visible_matches(tab):
     return qs.filter(status=Match.SCHEDULED, kickoff__gt=now, kickoff__lte=now + timedelta(days=21))
 
 
+def _day_range(offset_days, length_days=1):
+    def rng():
+        start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=offset_days)
+        return start, start + timedelta(days=length_days)
+    return rng
+
+
+WHEN_RANGES = {"today": _day_range(0), "tomorrow": _day_range(1), "week": _day_range(0, 7)}
+WHEN_CHOICES = [("", "Any time"), ("today", "Today"), ("tomorrow", "Tomorrow"), ("week", "Next 7 days")]
+
+
 @login_required
 def match_list(request):
     try:
@@ -54,6 +65,15 @@ def match_list(request):
                                  | Q(home_team__short_name__icontains=q) | Q(away_team__short_name__icontains=q))
     if league_code and league_code != "fav":
         matches = matches.filter(league__code=league_code)
+    when = request.GET.get("when", "") if tab == "upcoming" else ""
+    if when in WHEN_RANGES:
+        start, end = WHEN_RANGES[when]()
+        matches = matches.filter(kickoff__gte=start, kickoff__lt=end)
+    else:
+        when = ""
+    untipped = tab == "upcoming" and request.GET.get("untipped") == "1"
+    if untipped:
+        matches = matches.exclude(predictions__user=user)
 
     matches = list(matches)
     tips = {p.match_id: p for p in Prediction.objects.filter(user=user, match__in=matches)}
@@ -81,6 +101,8 @@ def match_list(request):
     return render(request, "matches/list.html", {
         "groups": groups, "favorites": favorites, "fav_league_ids": fav_league_ids,
         "tab": tab, "q": q, "league_code": league_code, "leagues": leagues,
+        "when": when, "untipped": untipped, "when_choices": WHEN_CHOICES,
+        "active_filters": sum(map(bool, (league_code, when, untipped))),
         "has_favorites": bool(fav_league_ids or fav_team_names), "nav": "matches",
     })
 

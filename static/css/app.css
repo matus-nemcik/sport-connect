@@ -390,3 +390,33 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 .prose h2 { margin: 22px 0 8px; }
 .prose p, .prose li { color: #33373f; }
 .prose ul { padding-left: 20px; }
+
+/* footer stays at the bottom of short pages */
+.main, .auth { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.page { flex: 1 0 auto; }
+.site-footer { flex-shrink: 0; }
+
+/* big "New group" button */
+.btn.new-group { min-height: 48px; padding: 0 20px 0 16px; border-radius: 999px; font-size: 15px; box-shadow: 0 6px 16px rgba(63, 55, 224, .3); }
+.btn.new-group svg { width: 22px; height: 22px; stroke-width: 2.4; }
+
+/* ---------- match filter (clearly visible button with text) ---------- */
+.toolbar { background: var(--card); border-bottom: 1px solid var(--line); padding-top: 12px; }
+.toolbar-row { display: flex; gap: 8px; align-items: stretch; }
+.toolbar-row .search input { background: #f6f7f9; }
+.filter { position: static; }
+.filter summary { list-style: none; }
+.filter summary::-webkit-details-marker { display: none; }
+.filter-btn { height: 44px; padding: 0 14px; background: var(--primary); color: #fff; }
+.filter-btn .badge { background: #fff; color: var(--primary); border-radius: 999px; font-size: 12px; min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 6px; }
+.filter[open] .filter-btn { background: var(--ink); }
+.filter-panel {
+  position: absolute; left: 8px; right: 8px; top: calc(100% - 4px); z-index: 30;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+  box-shadow: 0 16px 32px rgba(16, 24, 40, .18);
+}
+.filter-panel fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+.switch-row { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; margin: 0; cursor: pointer; }
+.switch-row input { width: 20px; height: 20px; accent-color: var(--primary); }
+.active-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
+.check-chip input[type=radio]:checked + span svg { color: #e7a10b; }

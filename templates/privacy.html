@@ -2,7 +2,7 @@
 {% load ui %}
 {% block title %}Privacy & Terms{% endblock %}
 {% block body %}
-<main class="main prose" {% if not user.is_authenticated %}style="padding-bottom:40px"{% endif %}>
+<main class="main" {% if not user.is_authenticated %}style="padding-bottom:40px"{% endif %}><div class="page prose">
   <a class="back" href="/">{% icon "back" %}SportConnect</a>
   <h1>Privacy &amp; Terms</h1>
   <p class="subtitle">Last updated {{ footer.updated_on|date:"j F Y"|default:"2026" }}</p>
@@ -42,6 +42,7 @@
   <h2>Contact</h2>
   <p>{% if footer.contact_email %}Email <a href="mailto:{{ footer.contact_email }}">{{ footer.contact_email }}</a> or{% else %}Please{% endif %}
     open an issue on <a href="{{ footer.repo_url }}/issues">GitHub</a>.</p>
+  </div>
   {% include "partials/footer.html" %}
 </main>
 {% if user.is_authenticated %}

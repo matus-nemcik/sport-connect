@@ -273,3 +273,21 @@ class FooterAndPrivacyTests(TestCase):
         self.assertTrue(User.objects.filter(pk=u.pk).exists())
         self.client.post(reverse("delete_account"), {"password": "secret-pw-1"})
         self.assertFalse(User.objects.filter(pk=u.pk).exists())
+
+
+class MatchFilterTests(TestCase):
+    def test_when_and_untipped_filters(self):
+        user = User.objects.create_user("w@x.sk", "pw", nickname="W")
+        self.client.force_login(user)
+        today = make_match(days=0)
+        today.kickoff = timezone.localtime().replace(hour=23, minute=59)
+        if today.kickoff <= timezone.now():
+            today.kickoff = timezone.now() + timedelta(minutes=1)
+        today.save()
+        later = make_match(days=3)
+        Prediction.objects.create(user=user, match=later, home_score=1, away_score=0)
+        r = self.client.get(reverse("matches:list"), {"when": "today"})
+        self.assertEqual([m.pk for _, items in r.context["groups"] for m in items], [today.pk])
+        r = self.client.get(reverse("matches:list"), {"untipped": "1"})
+        self.assertEqual([m.pk for _, items in r.context["groups"] for m in items], [today.pk])
+        self.assertEqual(r.context["active_filters"], 1)
