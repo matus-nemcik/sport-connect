@@ -40,7 +40,7 @@ class FootballDataError(Exception):
     pass
 
 
-def fetch_competition_matches(code, date_from, date_to, token=None, timeout=10):
+def fetch_competition_matches(code, date_from, date_to, token=None, timeout=8):
     token = token or settings.FOOTBALL_DATA_TOKEN
     if not token:
         raise FootballDataError("FOOTBALL_DATA_TOKEN is not set")

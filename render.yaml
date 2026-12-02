@@ -6,7 +6,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: python manage.py migrate --noinput && gunicorn sportconnect.wsgi:application
+    startCommand: python manage.py migrate --noinput && gunicorn sportconnect.wsgi:application --timeout 90
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7

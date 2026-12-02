@@ -79,7 +79,11 @@ WSGI_APPLICATION = "sportconnect.wsgi.application"
 
 DATABASES = {
     "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=600
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
+        # Neon suspends an idle database after 5 minutes and closes its connections.
+        # Check a kept-open connection before reusing it instead of failing with a 500.
+        conn_health_checks=True,
     )
 }
 
@@ -132,5 +136,9 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"matches": {"handlers": ["console"], "level": "INFO"}},
+    "loggers": {
+        "matches": {"handlers": ["console"], "level": "INFO"},
+        # Print tracebacks of server errors to the Render logs.
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
 }
