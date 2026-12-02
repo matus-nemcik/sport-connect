@@ -29,7 +29,7 @@ python manage.py createsuperuser     # účet do administrácie /admin/
 python manage.py runserver
 ```
 
-Aplikácia beží na http://127.0.0.1:8000. Ukážkové účty (heslo `sportconnect`):
+Aplikácia beží na http://127.0.0.1:8000. Ukážkové účty (heslo `DobraTaktika100`):
 `pavol@example.com`, `tondo@example.com`, `marek@example.com`, `jana@example.com`, `peter@example.com`.
 
 Testy: `python manage.py test tests`
