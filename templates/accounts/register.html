@@ -8,8 +8,10 @@
   <form method="post" novalidate>
     {% csrf_token %}
     {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+    <p class="help" style="margin:-4px 0 14px">By creating an account you agree to the <a href="{% url 'privacy' %}">Privacy &amp; Terms</a>.</p>
     <button class="btn block" type="submit">Create account</button>
   </form>
   <p class="auth-foot">Already have an account? <a href="{% url 'login' %}">Sign in</a></p>
+  {% include "partials/footer.html" %}
 </main>
 {% endblock %}

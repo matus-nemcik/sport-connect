@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Privacy & Terms{% endblock %}
+{% block body %}
+<main class="main prose" {% if not user.is_authenticated %}style="padding-bottom:40px"{% endif %}>
+  <a class="back" href="/">{% icon "back" %}SportConnect</a>
+  <h1>Privacy &amp; Terms</h1>
+  <p class="subtitle">Last updated {{ footer.updated_on|date:"j F Y"|default:"2026" }}</p>
+
+  <h2>Who runs SportConnect</h2>
+  <p>SportConnect is a non-commercial student project made for the course {{ footer.course_name }} at the Faculty of
+    Mathematics, Physics and Informatics, Comenius University Bratislava, by {{ footer.team|join:", " }}.</p>
+
+  <h2>What we store</h2>
+  <ul>
+    <li>Your account: email address, nickname, password (stored only as a secure hash), optional location and favourite leagues and teams.</li>
+    <li>What you do in the app: your tips, comments, likes and dislikes, communities you create or join, and your answers in Visits.</li>
+  </ul>
+  <p>Your tips, nickname, comments and reactions are visible to members of the communities you share. Your email is visible only to
+    community owners who invited you by it. We do not sell or share your data with anyone and we do not use it for advertising.</p>
+
+  <h2>Cookies</h2>
+  <p>We use only the cookies needed to keep you signed in and to protect forms (session and CSRF cookies). There are no tracking or
+    advertising cookies, so there is no cookie banner.</p>
+
+  <h2>Where the data lives</h2>
+  <p>The app runs on Render and the database on Neon, both cloud hosting providers. Match fixtures and results come from
+    <a href="https://www.football-data.org">football-data.org</a>; we send them no personal data.</p>
+
+  <h2>Deleting your data</h2>
+  <p>You can delete your account at any time in <a href="{% url 'profile' %}">Profile → Delete account</a>. This removes your
+    account, tips, comments, reactions and answers for good. Communities you own stay for their other members.</p>
+
+  <h2>Terms of use</h2>
+  <ul>
+    <li>Tipping is a game for points only. SportConnect is not a betting service and no money is involved.</li>
+    <li>Be respectful in comments. Community owners may remove members; we may remove offensive content or accounts.</li>
+    <li>The app is provided as is, as a student project. Results may arrive with a delay and points are recalculated when they do.</li>
+    <li>Club names and crests belong to their respective owners and are shown only to identify the teams.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>{% if footer.contact_email %}Email <a href="mailto:{{ footer.contact_email }}">{{ footer.contact_email }}</a> or{% else %}Please{% endif %}
+    open an issue on <a href="{{ footer.repo_url }}/issues">GitHub</a>.</p>
+  {% include "partials/footer.html" %}
+</main>
+{% if user.is_authenticated %}
+<nav class="nav" aria-label="Main">
+  <span class="brand">Sport<span>Connect</span></span>
+  <a href="{% url 'matches:list' %}">{% icon "ball" %}Matches</a>
+  <a href="{% url 'matches:my_bets' %}">{% icon "ticket" %}My bets</a>
+  <a href="{% url 'communities:list' %}">{% icon "users" %}Groups</a>
+  <a href="{% url 'ranking' %}">{% icon "trophy" %}Ranking</a>
+  <a href="{% url 'profile' %}">{% icon "user" %}Profile</a>
+</nav>
+{% endif %}
+{% endblock %}

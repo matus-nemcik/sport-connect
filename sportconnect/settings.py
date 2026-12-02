@@ -70,6 +70,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "sportconnect.context_processors.footer",
             ],
         },
     },
@@ -142,3 +143,11 @@ LOGGING = {
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
     },
 }
+
+# --- Footer / about ---------------------------------------------------------
+APP_VERSION = "1.2"
+REPO_URL = "https://github.com/matus-nemcik/sport-connect"
+COURSE_NAME = "Web Design Technology and Methodology 2026"
+COURSE_URL = os.environ.get("COURSE_URL", "")  # optional link to the course page
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")  # optional; without it the footer links to GitHub issues
+TEAM = ["Peter Duška", "Radoslav Dujava", "Matúš Nemčík"]

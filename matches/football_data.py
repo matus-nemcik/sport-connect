@@ -136,6 +136,8 @@ def sync(days_back=3, days_ahead=14, competitions=None):
     SyncState.objects.update_or_create(
         key="football-data", defaults={"last_run": timezone.now(), "last_error": "\n".join(errors)}
     )
+    if total_saved:  # last time fresh data really arrived (shown in the footer)
+        SyncState.objects.update_or_create(key="football-data-ok", defaults={"last_run": timezone.now()})
     return total_saved, total_eval, errors
 
 

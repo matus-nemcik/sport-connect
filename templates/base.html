@@ -24,7 +24,7 @@
   {% endif %}
 
   {% block body %}
-  <main class="main">{% block content %}{% endblock %}</main>
+  <main class="main">{% block content %}{% endblock %}{% include "partials/footer.html" %}</main>
   {% if user.is_authenticated %}
   <nav class="nav" aria-label="Main">
     <span class="brand">Sport<span>Connect</span></span>

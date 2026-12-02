@@ -5,7 +5,7 @@ services:
     name: sport-connect
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && date -u +%Y-%m-%d > BUILD_DATE
     startCommand: python manage.py migrate --noinput && gunicorn sportconnect.wsgi:application --timeout 90
     envVars:
       - key: PYTHON_VERSION

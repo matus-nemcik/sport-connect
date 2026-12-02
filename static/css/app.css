@@ -374,3 +374,19 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 .people { display: flex; flex-wrap: wrap; gap: 6px; }
 .person { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: #f6f7f9; font-size: 13px; font-weight: 600; }
 .section-head .small svg { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* ---------- footer ---------- */
+.site-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.55; }
+.site-footer p { margin: 0 0 6px; }
+.site-footer a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.site-footer a:hover { color: var(--primary); }
+.footer-nav { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; font-weight: 600; font-size: 13px; }
+.footer-nav a { text-decoration: none; color: var(--ink); }
+.site-footer .footer-brand { font-weight: 800; color: var(--ink); text-decoration: none; }
+.footer-brand span { color: var(--primary); }
+.auth .site-footer { margin-top: 56px; }
+
+/* ---------- privacy page ---------- */
+.prose h2 { margin: 22px 0 8px; }
+.prose p, .prose li { color: #33373f; }
+.prose ul { padding-left: 20px; }

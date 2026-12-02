@@ -1,10 +1,11 @@
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
 from matches.models import Team
 
@@ -71,3 +72,17 @@ def team_search(request):
         if len(results) == 10:
             break
     return JsonResponse({"results": results})
+
+
+@login_required
+@require_POST
+def delete_account(request):
+    """GDPR-style self-service deletion; the user confirms with their password."""
+    user = request.user
+    if not user.check_password(request.POST.get("password", "")):
+        messages.error(request, "Wrong password, your account was not deleted.")
+        return redirect("/profile/#delete-account")
+    logout(request)
+    user.delete()
+    messages.success(request, "Your account and all its data were deleted.")
+    return redirect("login")

@@ -76,4 +76,17 @@
   </div>
   <p class="help">Success rate = share of evaluated tips that earned points ({{ stats.correct }} of {{ stats.evaluated }}). Exact score 3 pts, correct winner or draw 1 pt.</p>
 </section>
+
+<section class="section" id="delete-account">
+  <details class="card">
+    <summary class="small" style="cursor:pointer;font-weight:600;color:var(--danger)">Delete account</summary>
+    <form method="post" action="{% url 'delete_account' %}" style="margin-top:12px">
+      {% csrf_token %}
+      <p class="small muted" style="margin-top:0">This permanently deletes your account, tips, comments and reactions. Communities you own stay for their members. See <a href="{% url 'privacy' %}">Privacy &amp; Terms</a>.</p>
+      <label for="del-pw">Confirm with your password</label>
+      <div class="inline-form"><div class="grow"><input type="password" id="del-pw" name="password" required autocomplete="current-password"></div>
+        <button class="btn danger" type="submit">Delete</button></div>
+    </form>
+  </details>
+</section>
 {% endblock %}

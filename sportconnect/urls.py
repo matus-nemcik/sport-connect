@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path
-from django.views.generic import RedirectView
+from django.views.generic import RedirectView, TemplateView
 
 from accounts import views as accounts_views
 from communities import views as community_views
@@ -12,6 +12,8 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
     path("register/", accounts_views.register, name="register"),
     path("profile/", accounts_views.profile, name="profile"),
+    path("profile/delete/", accounts_views.delete_account, name="delete_account"),
+    path("privacy/", TemplateView.as_view(template_name="privacy.html"), name="privacy"),
     path("teams/search/", accounts_views.team_search, name="team_search"),
     path("ranking/", community_views.ranking_view, name="ranking"),
     path("matches/", include("matches.urls")),

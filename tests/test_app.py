@@ -256,3 +256,20 @@ class SocialTests(TestCase):
         self.assertContains(r, "I'm going")
         self.client.force_login(self.outsider)  # not a member of "Friends"
         self.assertEqual(self.client.post(url, {"value": "going"}).status_code, 404)
+
+
+class FooterAndPrivacyTests(TestCase):
+    def test_footer_on_login_and_privacy_public(self):
+        r = self.client.get(reverse("login"))
+        self.assertContains(r, "Privacy &amp; Terms")
+        self.assertContains(r, "Comenius University Bratislava")
+        self.assertContains(r, "Version ")
+        self.assertEqual(self.client.get(reverse("privacy")).status_code, 200)
+
+    def test_delete_account_needs_password(self):
+        u = User.objects.create_user("d@x.sk", "secret-pw-1", nickname="D")
+        self.client.force_login(u)
+        self.client.post(reverse("delete_account"), {"password": "wrong"})
+        self.assertTrue(User.objects.filter(pk=u.pk).exists())
+        self.client.post(reverse("delete_account"), {"password": "secret-pw-1"})
+        self.assertFalse(User.objects.filter(pk=u.pk).exists())

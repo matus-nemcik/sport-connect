@@ -1,0 +1,29 @@
+{% load ui %}
+<footer class="site-footer">
+  {% if user.is_authenticated %}
+  <nav class="footer-nav" aria-label="Footer">
+    <a href="{% url 'matches:list' %}">Matches</a>
+    <a href="{% url 'matches:my_bets' %}">My bets</a>
+    <a href="{% url 'communities:list' %}">Groups</a>
+    <a href="{% url 'ranking' %}">Ranking</a>
+    <a href="{% url 'profile' %}">Profile</a>
+    <a href="{% url 'privacy' %}">Privacy &amp; Terms</a>
+  </nav>
+  {% else %}
+  <nav class="footer-nav" aria-label="Footer">
+    <a href="{% url 'login' %}">Sign in</a>
+    <a href="{% url 'register' %}">Create account</a>
+    <a href="{% url 'privacy' %}">Privacy &amp; Terms</a>
+  </nav>
+  {% endif %}
+  <p><a href="/" class="footer-brand">Sport<span>Connect</span></a> – a student project for
+    {% if footer.course_url %}<a href="{{ footer.course_url }}">{{ footer.course_name }}</a>{% else %}{{ footer.course_name }}{% endif %},
+    Faculty of Mathematics, Physics and Informatics, Comenius University Bratislava.</p>
+  <p>Team: {{ footer.team|join:", " }} ·
+    {% if footer.contact_email %}<a href="mailto:{{ footer.contact_email }}">{{ footer.contact_email }}</a> · {% endif %}
+    <a href="{{ footer.repo_url }}/issues">Report a problem</a> · <a href="{{ footer.repo_url }}">Source code</a></p>
+  <p>Version {{ footer.version }}{% if footer.updated_on %} · updated {{ footer.updated_on|date:"j M Y" }}{% endif %}{% if footer.commit %} ({{ footer.commit }}){% endif %}
+    {% if footer.last_sync %} · match data updated {{ footer.last_sync|date:"j M, H:i" }}{% endif %}</p>
+  <p>Football data provided by <a href="https://www.football-data.org">football-data.org</a>. Club crests belong to their owners.
+    Tips are for points only – no real-money betting. © {{ footer.year }}</p>
+</footer>
