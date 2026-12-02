@@ -3,9 +3,16 @@
 {% block title %}{{ match }}{% endblock %}
 {% block content %}
 <a class="back" href="{% url 'matches:list' %}{% if not match.is_open %}?tab=closed{% endif %}">{% icon "back" %}Matches</a>
-<div class="eyebrow">{{ match.league }} · {{ match.kickoff|date:"D j. F" }}, {{ match.kickoff|time:"H:i" }}</div>
-<h1 class="versus" style="margin-top:6px">{{ match.home_team.name }} <span class="muted" style="font-weight:500">vs</span> {{ match.away_team.name }}</h1>
-{% if match.venue_display %}<div class="subtitle">{{ match.venue_display }}</div>{% endif %}
+<div class="match-hero">
+  <div class="hero-team">{% crest match.home_team "xl" %}<span>{{ match.home_team.name }}</span></div>
+  <div class="hero-mid">
+    {% if match.has_result %}<b class="hero-score">{{ match.home_score }} : {{ match.away_score }}</b>
+    {% else %}<b class="hero-time">{{ match.kickoff|time:"H:i" }}</b>{% endif %}
+    <span>{% if match.status == "LIVE" %}<span class="tag danger">Live</span>{% else %}{{ match.kickoff|date:"D j.n." }}{% endif %}</span>
+  </div>
+  <div class="hero-team">{% crest match.away_team "xl" %}<span>{{ match.away_team.name }}</span></div>
+</div>
+<div class="hero-meta small muted">{{ match.league }}{% if match.venue_display %} · {{ match.venue_display }}{% endif %}</div>
 
 <section class="section">
   <div class="card" id="your-prediction">
@@ -63,6 +70,17 @@
   </div>
 </section>
 
+{% if my_tip and not editing %}
+<section class="section" id="my-tip-social">
+  <div class="section-head"><h2>Reactions to your tip</h2>
+    <span class="small muted">{% icon "thumb-up" %} {{ my_tip.likers|length }} · {% icon "thumb-down" %} {{ my_tip.dislikers|length }}</span></div>
+  <div class="card thread-card">
+    {% if not my_tip.likers and not my_tip.dislikers and not my_tip.thread %}<p class="small muted" style="margin:0 0 10px">Nobody has reacted yet. Friends in your communities can like, dislike and comment on your tip.</p>{% endif %}
+    {% include "matches/_thread.html" with p=my_tip %}
+  </div>
+</section>
+{% endif %}
+
 <section class="section" id="community-bets">
   <div class="section-head">
     <h2>Community bets</h2>
@@ -78,15 +96,24 @@
   </div>
   <div class="list">
     {% for b in bets %}
-    <div class="list-item bet">
-      <div class="avatar">{{ b.user.initial }}</div>
-      <div class="grow"><strong>{{ b.user.nickname }}</strong>{% if b.comment %}<div class="comment">“{{ b.comment }}”</div>{% endif %}</div>
-      <div class="bet-score">{{ b.score }}</div>
-      <form method="post" action="{% url 'matches:react' b.pk %}" class="reactions">
-        {% csrf_token %}<input type="hidden" name="community" value="{{ community.pk }}">
-        <button class="react-btn like" type="submit" name="value" value="like" aria-pressed="{% if b.my_reaction == 1 %}true{% else %}false{% endif %}" title="Agree">{% icon "thumb-up" %}<span data-count>{{ b.likes }}</span><span class="sr-only"> agree</span></button>
-        <button class="react-btn dislike" type="submit" name="value" value="dislike" aria-pressed="{% if b.my_reaction == -1 %}true{% else %}false{% endif %}" title="Disagree">{% icon "thumb-down" %}<span data-count>{{ b.dislikes }}</span><span class="sr-only"> disagree</span></button>
-      </form>
+    <div class="bet-wrap" id="bet-{{ b.pk }}">
+      <div class="list-item bet">
+        <div class="avatar">{{ b.user.initial }}</div>
+        <div class="grow"><strong>{{ b.user.nickname }}</strong>{% if b.comment %}<div class="comment">“{{ b.comment }}”</div>{% endif %}</div>
+        <div class="bet-score">{{ b.score }}</div>
+        <div class="bet-actions">
+          <form method="post" action="{% url 'matches:react' b.pk %}" class="reactions">
+            {% csrf_token %}<input type="hidden" name="community" value="{{ community.pk }}">
+            <button class="react-btn like" type="submit" name="value" value="like" aria-pressed="{% if b.my_reaction == 1 %}true{% else %}false{% endif %}" title="{% if b.likers %}Liked by {{ b.likers|names }}{% else %}Agree{% endif %}">{% icon "thumb-up" %}<span data-count>{{ b.likes }}</span><span class="sr-only"> agree</span></button>
+            <button class="react-btn dislike" type="submit" name="value" value="dislike" aria-pressed="{% if b.my_reaction == -1 %}true{% else %}false{% endif %}" title="{% if b.dislikers %}Disliked by {{ b.dislikers|names }}{% else %}Disagree{% endif %}">{% icon "thumb-down" %}<span data-count>{{ b.dislikes }}</span><span class="sr-only"> disagree</span></button>
+          </form>
+          <a class="react-btn comment-btn" href="?community={{ community.pk }}&amp;thread={{ b.pk }}#bet-{{ b.pk }}" data-thread-toggle="thread-{{ b.pk }}"
+             aria-controls="thread-{{ b.pk }}" aria-expanded="{% if open_thread == b.pk|stringformat:'s' %}true{% else %}false{% endif %}" title="Comments">{% icon "comment" %}<span data-comment-count>{{ b.thread|length }}</span><span class="sr-only"> comments</span></a>
+        </div>
+      </div>
+      <div class="thread" id="thread-{{ b.pk }}" {% if open_thread != b.pk|stringformat:"s" %}hidden{% endif %}>
+        {% include "matches/_thread.html" with p=b %}
+      </div>
     </div>
     {% empty %}
     <div class="empty">

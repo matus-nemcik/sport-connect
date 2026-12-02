@@ -164,6 +164,95 @@ class ReactionTests(TestCase):
         self.client.force_login(a)
         url = reverse("matches:react", args=[p.pk])
         r = self.client.post(url, {"value": "like"}, headers={"X-Requested-With": "fetch"})
-        self.assertEqual(r.json(), {"likes": 1, "dislikes": 0, "mine": 1})
+        self.assertEqual(r.json(), {"likes": 1, "dislikes": 0, "mine": 1, "likers": ["A"], "dislikers": []})
         r = self.client.post(url, {"value": "like"}, headers={"X-Requested-With": "fetch"})
-        self.assertEqual(r.json(), {"likes": 0, "dislikes": 0, "mine": None})
+        self.assertEqual(r.json(), {"likes": 0, "dislikes": 0, "mine": None, "likers": [], "dislikers": []})
+
+
+class FavouritesTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("f@x.sk", "pw", nickname="F")
+        self.client.force_login(self.user)
+        self.pl = League.objects.create(code="PL", name="Premier League", order=1)
+        self.pd = League.objects.create(code="PD", name="La Liga", order=2)
+        self.sa = League.objects.create(code="SA", name="Serie A", order=3)
+        t = {n: Team.objects.create(name=n) for n in ["Arsenal", "Chelsea", "Barcelona", "Sevilla", "Inter", "Milan"]}
+        self.teams = t
+        soon = timezone.now() + timedelta(days=1)
+        Match.objects.create(league=self.pl, home_team=t["Arsenal"], away_team=t["Chelsea"], kickoff=soon)
+        Match.objects.create(league=self.pd, home_team=t["Barcelona"], away_team=t["Sevilla"], kickoff=soon)
+        Match.objects.create(league=self.sa, home_team=t["Inter"], away_team=t["Milan"], kickoff=soon)
+
+    def test_profile_saves_many_leagues_and_teams(self):
+        r = self.client.post(reverse("profile"), {
+            "nickname": "F", "location": "", "favorite_leagues": [self.pd.pk, self.sa.pk],
+            "favorite_teams": [self.teams["Inter"].pk, self.teams["Chelsea"].pk]})
+        self.assertRedirects(r, reverse("profile"))
+        self.assertEqual(set(self.user.favorite_leagues.all()), {self.pd, self.sa})
+        self.assertEqual(self.user.favorite_teams.count(), 2)
+
+    def test_match_list_order_favorites_first(self):
+        self.user.favorite_leagues.set([self.sa, self.pd])
+        self.user.favorite_teams.set([self.teams["Chelsea"]])
+        r = self.client.get(reverse("matches:list"))
+        self.assertEqual([m.home_team.name for m in r.context["favorites"]], ["Arsenal"])
+        # favourite leagues alphabetically (La Liga, Serie A), then the rest
+        self.assertEqual([l.name for l, _ in r.context["groups"]], ["La Liga", "Serie A", "Premier League"])
+
+    def test_team_search_needs_three_chars(self):
+        self.assertEqual(self.client.get(reverse("team_search"), {"q": "ar"}).json()["results"], [])
+        names = [t["name"] for t in self.client.get(reverse("team_search"), {"q": "ars"}).json()["results"]]
+        self.assertEqual(names, ["Arsenal"])
+
+    def test_star_toggles_league(self):
+        url = reverse("matches:favorite_league", args=["PL"])
+        self.client.post(url)
+        self.assertTrue(self.user.favorite_leagues.filter(pk=self.pl.pk).exists())
+        self.client.post(url)
+        self.assertFalse(self.user.favorite_leagues.exists())
+
+
+class SocialTests(TestCase):
+    def setUp(self):
+        self.a = User.objects.create_user("a@x.sk", "pw", nickname="Anna")
+        self.b = User.objects.create_user("b@x.sk", "pw", nickname="Boris")
+        self.outsider = User.objects.create_user("o@x.sk", "pw", nickname="Out")
+        self.c = Community.objects.create(name="Friends", owner=self.a)
+        for u in (self.a, self.b):
+            Membership.objects.create(community=self.c, user=u)
+        self.m = make_match()
+        self.tip = Prediction.objects.create(user=self.b, match=self.m, home_score=2, away_score=1)
+
+    def test_comment_and_owner_sees_who_reacted(self):
+        self.client.force_login(self.a)
+        self.client.post(reverse("matches:react", args=[self.tip.pk]), {"value": "like"})
+        r = self.client.post(reverse("matches:comment", args=[self.tip.pk]), {"text": "No way!"},
+                             headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.json()["count"], 1)
+        self.client.force_login(self.b)
+        r = self.client.get(reverse("matches:detail", args=[self.m.pk]))
+        self.assertContains(r, "Reactions to your tip")
+        self.assertEqual([u.nickname for u in r.context["my_tip"].likers], ["Anna"])
+        self.assertContains(r, "No way!")
+        # the author can reply under their own tip
+        self.client.post(reverse("matches:comment", args=[self.tip.pk]), {"text": "You'll see"})
+        self.assertEqual(self.tip.bet_comments.count(), 2)
+
+    def test_outsider_cannot_comment(self):
+        # everyone shares the global community; an outsider is someone who left it
+        Membership.objects.filter(user=self.outsider).delete()
+        self.client.force_login(self.outsider)
+        r = self.client.post(reverse("matches:comment", args=[self.tip.pk]), {"text": "hi"})
+        self.assertEqual(r.status_code, 404)
+
+    def test_visits_going_toggle(self):
+        self.client.force_login(self.a)
+        url = reverse("communities:attend", args=[self.c.pk, self.m.pk])
+        r = self.client.post(url, {"value": "going"}, headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.json(), {"going": ["Anna"], "not": [], "mine": True})
+        r = self.client.post(url, {"value": "going"}, headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.json()["mine"], None)
+        r = self.client.get(reverse("communities:visits", args=[self.c.pk]))
+        self.assertContains(r, "I'm going")
+        self.client.force_login(self.outsider)  # not a member of "Friends"
+        self.assertEqual(self.client.post(url, {"value": "going"}).status_code, 404)

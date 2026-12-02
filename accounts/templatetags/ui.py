@@ -26,6 +26,10 @@ _PATHS = {
     "thumb-down": '<path d="M7 13V4H4v9zM7 13l4 7a2 2 0 002.6-2.4L12.5 14H18a2 2 0 002-2.3l-1.2-6A2 2 0 0016.8 4H7"/>',
     "logout": '<path d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    "comment": '<path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v8a2.5 2.5 0 01-2.5 2.5H10l-4.5 4v-4h-1A.5.5 0 014 15.5z"/><circle cx="8.5" cy="9.5" r=".6" fill="currentColor"/><circle cx="12" cy="9.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="9.5" r=".6" fill="currentColor"/>',
+    "x": '<path d="M6 6l12 12M18 6L6 18"/>',
+    "send": '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
+    "calendar": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     "mail": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5L12 13l8.5-6.5"/>',
 }
 
@@ -41,5 +45,10 @@ def icon(name, filled=False):
 
 
 @register.inclusion_tag("partials/crest.html")
-def crest(team):
-    return {"team": team}
+def crest(team, size=""):
+    return {"team": team, "size": size}
+
+
+@register.filter
+def names(users):
+    return ", ".join(u.nickname for u in users)

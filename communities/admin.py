@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Community, Invitation, Membership
+from .models import Attendance, Community, Invitation, Membership
 
 
 class MembershipInline(admin.TabularInline):
@@ -16,3 +16,9 @@ class CommunityAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Invitation)
+
+
+@admin.register(Attendance)
+class AttendanceAdmin(admin.ModelAdmin):
+    list_display = ("community", "match", "user", "going", "updated_at")
+    list_filter = ("community", "going")

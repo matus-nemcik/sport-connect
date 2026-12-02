@@ -12,6 +12,7 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
     path("register/", accounts_views.register, name="register"),
     path("profile/", accounts_views.profile, name="profile"),
+    path("teams/search/", accounts_views.team_search, name="team_search"),
     path("ranking/", community_views.ranking_view, name="ranking"),
     path("matches/", include("matches.urls")),
     path("groups/", include("communities.urls")),

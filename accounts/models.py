@@ -33,12 +33,8 @@ class User(AbstractUser):
     email = models.EmailField("e-mail", unique=True)
     nickname = models.CharField(max_length=40)
     location = models.CharField(max_length=80, blank=True)
-    favorite_league = models.ForeignKey(
-        "matches.League", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
-    )
-    favorite_team = models.ForeignKey(
-        "matches.Team", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
-    )
+    favorite_leagues = models.ManyToManyField("matches.League", blank=True, related_name="fans")
+    favorite_teams = models.ManyToManyField("matches.Team", blank=True, related_name="fans")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

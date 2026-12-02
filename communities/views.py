@@ -1,19 +1,21 @@
+from datetime import timedelta
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Count
-from django.http import Http404
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
-from matches.models import Match, Prediction
+from matches.models import League, Match, Prediction
 
-from .models import Community, Invitation, Membership
+from .models import Attendance, Community, Invitation, Membership
 from .ranking import community_ranking
 
 PRIVACY_CHOICES = [("private", "Private"), ("public", "Public")]
@@ -146,7 +148,79 @@ def community_detail(request, pk, tab="members"):
         ctx["selected"] = selected
         ctx["bets"] = (Prediction.objects.filter(match=selected, user__in=member_ids).select_related("user")
                        .order_by("user__nickname") if selected else [])
+    elif tab == "visits":
+        ctx.update(_visits_context(request, community))
     return render(request, "communities/detail.html", ctx)
+
+
+VISIT_DAYS = 7
+
+
+def _visits_context(request, community):
+    """Upcoming matches with who of the community is going to watch them together."""
+    now = timezone.now()
+    user = request.user
+    upcoming = (Match.objects.filter(status=Match.SCHEDULED, kickoff__gt=now,
+                                     kickoff__lte=now + timedelta(days=VISIT_DAYS))
+                .select_related("league", "home_team", "away_team").order_by("kickoff"))
+    league_code = request.GET.get("league", "")
+    fav_leagues = set(user.favorite_leagues.values_list("pk", flat=True))
+    fav_teams = {n.lower() for n in user.favorite_teams.values_list("name", flat=True)}
+    leagues = League.objects.filter(matches__in=upcoming).distinct()
+    if league_code == "fav":
+        team_names = list(user.favorite_teams.values_list("name", flat=True))
+        upcoming = upcoming.filter(Q(league_id__in=fav_leagues) | Q(home_team__name__in=team_names)
+                                   | Q(away_team__name__in=team_names))
+    elif league_code:
+        upcoming = upcoming.filter(league__code=league_code)
+    matches = list(upcoming[:60])
+
+    answers = (Attendance.objects.filter(community=community, match__in=matches)
+               .select_related("user").order_by("user__nickname"))
+    by_match = {}
+    for a in answers:
+        entry = by_match.setdefault(a.match_id, {"going": [], "not": [], "mine": None})
+        entry["going" if a.going else "not"].append(a.user)
+        if a.user_id == user.pk:
+            entry["mine"] = a.going
+    for m in matches:
+        entry = by_match.get(m.pk, {"going": [], "not": [], "mine": None})
+        m.going, m.not_going, m.my_answer = entry["going"], entry["not"], entry["mine"]
+        m.home_fav = m.home_team.name.lower() in fav_teams
+        m.away_fav = m.away_team.name.lower() in fav_teams
+        m.local_day = timezone.localtime(m.kickoff).date()
+    return {"visit_matches": matches, "visit_leagues": leagues, "league_code": league_code,
+            "has_favorites": bool(fav_leagues or fav_teams), "visit_days": VISIT_DAYS,
+            "open_match": request.GET.get("match", "")}
+
+
+@login_required
+@require_POST
+def attend(request, pk, match_id):
+    """'I'm going' / 'Can't make it' for a match. Clicking the same answer again clears it."""
+    community = get_object_or_404(Community, pk=pk)
+    if not community.has_member(request.user):
+        raise Http404
+    match = get_object_or_404(Match, pk=match_id)
+    going = request.POST.get("value") == "going"
+    existing = Attendance.objects.filter(community=community, match=match, user=request.user).first()
+    if existing and existing.going == going:
+        existing.delete()
+    else:
+        Attendance.objects.update_or_create(community=community, match=match, user=request.user,
+                                            defaults={"going": going})
+    if request.headers.get("X-Requested-With") == "fetch":
+        rows = Attendance.objects.filter(community=community, match=match).select_related("user").order_by("user__nickname")
+        mine = next((a.going for a in rows if a.user_id == request.user.pk), None)
+        return JsonResponse({
+            "going": [a.user.nickname for a in rows if a.going],
+            "not": [a.user.nickname for a in rows if not a.going],
+            "mine": mine,
+        })
+    url = reverse("communities:visits", args=[pk]) + f"?match={match.pk}"
+    if request.POST.get("league"):
+        url += f"&league={request.POST['league']}"
+    return redirect(url + f"#visit-{match.pk}")
 
 
 @login_required

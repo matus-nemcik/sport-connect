@@ -28,14 +28,16 @@ class RegisterForm(UserCreationForm):
 
 
 class ProfileForm(forms.ModelForm):
+    favorite_leagues = forms.ModelMultipleChoiceField(
+        queryset=League.objects.all(), required=False, widget=forms.CheckboxSelectMultiple,
+        label="Favourite leagues",
+    )
+    # Filled by the type-to-search picker in profile.html (one hidden input per chosen team).
+    favorite_teams = forms.ModelMultipleChoiceField(
+        queryset=Team.objects.all(), required=False, widget=forms.MultipleHiddenInput,
+        label="Favourite teams",
+    )
+
     class Meta:
         model = User
-        fields = ("nickname", "location", "favorite_league", "favorite_team")
-        labels = {"favorite_league": "Favourite league", "favorite_team": "Favourite team"}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["favorite_league"].queryset = League.objects.all()
-        self.fields["favorite_team"].queryset = Team.objects.all()
-        self.fields["favorite_league"].empty_label = "None"
-        self.fields["favorite_team"].empty_label = "None"
+        fields = ("nickname", "location", "favorite_leagues", "favorite_teams")

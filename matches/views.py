@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from communities.models import Community
 
 from .football_data import sync_if_stale
-from .models import League, Match, Prediction, Reaction
+from .models import BetComment, League, Match, Prediction, Reaction
 
 
 class PredictionForm(forms.Form):
@@ -44,34 +44,44 @@ def match_list(request):
     league_code = request.GET.get("league", "")
     user = request.user
 
+    fav_league_ids = set(user.favorite_leagues.values_list("pk", flat=True))
+    # Compare teams by name too: the same club may exist twice (demo data vs. API).
+    fav_team_names = {n.lower() for n in user.favorite_teams.values_list("name", flat=True)}
+
     matches = _visible_matches(tab)
     if q:
         matches = matches.filter(Q(home_team__name__icontains=q) | Q(away_team__name__icontains=q)
                                  | Q(home_team__short_name__icontains=q) | Q(away_team__short_name__icontains=q))
-    if league_code == "fav":
-        matches = matches.filter(
-            Q(league_id=user.favorite_league_id) | Q(home_team_id=user.favorite_team_id) | Q(away_team_id=user.favorite_team_id)
-        )
-    elif league_code:
+    if league_code and league_code != "fav":
         matches = matches.filter(league__code=league_code)
 
     matches = list(matches)
     tips = {p.match_id: p for p in Prediction.objects.filter(user=user, match__in=matches)}
     for m in matches:
         m.my_tip = tips.get(m.pk)
-        m.is_favorite = user.favorite_team_id in (m.home_team_id, m.away_team_id)
+        m.home_fav = m.home_team.name.lower() in fav_team_names
+        m.away_fav = m.away_team.name.lower() in fav_team_names
+        m.is_favorite = m.home_fav or m.away_fav
+    if league_code == "fav":
+        matches = [m for m in matches if m.is_favorite or m.league_id in fav_league_ids]
 
-    # Group by league (favourite league first), keeping time order inside a league.
+    # Matches of favourite teams first ("Favorites"); they also stay in their league below.
+    favorites = [m for m in matches if m.is_favorite]
+
+    # Favourite leagues first (alphabetically), then the others in the usual order.
     def league_key(m):
-        return (m.league_id != user.favorite_league_id, m.league.order, m.league.name)
+        if m.league_id in fav_league_ids:
+            return (0, m.league.name.lower(), 0)
+        return (1, m.league.order, m.league.name.lower())
 
     groups = [(league, list(items)) for league, items in
               groupby(sorted(matches, key=league_key), key=lambda m: m.league)]
 
     leagues = League.objects.filter(matches__in=_visible_matches(tab)).distinct()
     return render(request, "matches/list.html", {
-        "groups": groups, "tab": tab, "q": q, "league_code": league_code, "leagues": leagues,
-        "has_favorites": bool(user.favorite_league_id or user.favorite_team_id), "nav": "matches",
+        "groups": groups, "favorites": favorites, "fav_league_ids": fav_league_ids,
+        "tab": tab, "q": q, "league_code": league_code, "leagues": leagues,
+        "has_favorites": bool(fav_league_ids or fav_team_names), "nav": "matches",
     })
 
 
@@ -120,21 +130,55 @@ def match_detail(request, pk):
         mine = {r.prediction_id: r.value for r in Reaction.objects.filter(user=user, prediction__in=bets)}
         for b in bets:
             b.my_reaction = mine.get(b.pk)
+        _attach_social(bets)
+    if my_tip:
+        _attach_social([my_tip])
 
     return render(request, "matches/detail.html", {
         "match": match, "my_tip": my_tip, "form": form, "editing": editing,
         "communities": communities, "community": community, "bets": bets, "nav": "matches",
+        "open_thread": request.GET.get("thread", ""),
     })
+
+
+def _attach_social(predictions):
+    """Who liked / disliked each tip and its comment thread (newest last)."""
+    ids = [p.pk for p in predictions]
+    reactions = Reaction.objects.filter(prediction__in=ids).select_related("user").order_by("user__nickname")
+    comments = BetComment.objects.filter(prediction__in=ids).select_related("user")
+    by_pred = {p.pk: p for p in predictions}
+    for p in predictions:
+        p.likers, p.dislikers, p.thread = [], [], []
+    for r in reactions:
+        (by_pred[r.prediction_id].likers if r.value == Reaction.LIKE else by_pred[r.prediction_id].dislikers).append(r.user)
+    for c in comments:
+        by_pred[c.prediction_id].thread.append(c)
+
+
+def _can_interact(user, prediction):
+    """The tip's author, or anyone who shares a community with them."""
+    if prediction.user_id == user.pk:
+        return True
+    return Community.objects.filter(memberships__user=user).filter(memberships__user=prediction.user_id).exists()
+
+
+def _back_to_match(prediction, post, anchor="#community-bets", thread=None):
+    url = prediction.match.get_absolute_url()
+    params = []
+    if post.get("community"):
+        params.append(f"community={post['community']}")
+    if thread:
+        params.append(f"thread={thread}")
+    if params:
+        url += "?" + "&".join(params)
+    return redirect(url + anchor)
 
 
 @login_required
 @require_POST
 def react(request, pk):
     prediction = get_object_or_404(Prediction.objects.select_related("match"), pk=pk)
-    if prediction.user_id == request.user.pk:
-        raise Http404
-    shared = Community.objects.filter(memberships__user=request.user).filter(memberships__user=prediction.user_id)
-    if not shared.exists():
+    if prediction.user_id == request.user.pk or not _can_interact(request.user, prediction):
         raise Http404
     value = Reaction.LIKE if request.POST.get("value") == "like" else Reaction.DISLIKE
     existing = Reaction.objects.filter(prediction=prediction, user=request.user).first()
@@ -147,11 +191,33 @@ def react(request, pk):
         counts = prediction.reactions.aggregate(
             likes=Count("pk", filter=Q(value=Reaction.LIKE)), dislikes=Count("pk", filter=Q(value=Reaction.DISLIKE)))
         mine = Reaction.objects.filter(prediction=prediction, user=request.user).values_list("value", flat=True).first()
-        return JsonResponse({**counts, "mine": mine})
-    url = prediction.match.get_absolute_url()
-    if request.POST.get("community"):
-        url += f"?community={request.POST['community']}"
-    return redirect(url + "#community-bets")
+        _attach_social([prediction])
+        return JsonResponse({**counts, "mine": mine,
+                             "likers": [u.nickname for u in prediction.likers],
+                             "dislikers": [u.nickname for u in prediction.dislikers]})
+    return _back_to_match(prediction, request.POST)
+
+
+@login_required
+@require_POST
+def comment(request, pk):
+    """Comment on a tip (FR: community bets). Works with and without JavaScript."""
+    prediction = get_object_or_404(Prediction.objects.select_related("match"), pk=pk)
+    if not _can_interact(request.user, prediction):
+        raise Http404
+    text = request.POST.get("text", "").strip()[:280]
+    is_fetch = request.headers.get("X-Requested-With") == "fetch"
+    if not text:
+        if is_fetch:
+            return JsonResponse({"error": "Write something first."}, status=400)
+        return _back_to_match(prediction, request.POST, f"#bet-{pk}", thread=pk)
+    c = BetComment.objects.create(prediction=prediction, user=request.user, text=text)
+    if is_fetch:
+        return JsonResponse({
+            "id": c.pk, "nickname": request.user.nickname, "initial": request.user.initial, "text": c.text,
+            "when": "just now", "count": prediction.bet_comments.count(),
+        })
+    return _back_to_match(prediction, request.POST, f"#bet-{pk}", thread=pk)
 
 
 @login_required
@@ -172,7 +238,9 @@ def my_bets(request):
 @require_POST
 def toggle_favorite_league(request, code):
     league = get_object_or_404(League, code=code)
-    user = request.user
-    user.favorite_league = None if user.favorite_league_id == league.pk else league
-    user.save(update_fields=["favorite_league"])
+    favs = request.user.favorite_leagues
+    if favs.filter(pk=league.pk).exists():
+        favs.remove(league)
+    else:
+        favs.add(league)
     return redirect(request.POST.get("next") or "matches:list")

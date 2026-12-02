@@ -278,3 +278,99 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 /* trailing chevrons in rows and cards */
 .match-card .card > svg, .list-item > svg, .btn > svg:last-child { width: 18px; height: 18px; flex: none; }
 .match-card .card > svg, .list-item > svg { color: #b5bac5; }
+
+/* ---------- favourites in profile ---------- */
+.check-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.check-chip { margin: 0; cursor: pointer; }
+.check-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.check-chip span {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); font-weight: 600; font-size: 14px;
+}
+.check-chip span svg { width: 14px; height: 14px; color: #c9ccd4; }
+.check-chip input:checked + span { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.check-chip input:checked + span svg { color: #e7a10b; }
+.check-chip input:focus-visible + span { outline: 2px solid var(--primary); }
+.picked { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.picked:empty { display: none; }
+.picked-team {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 999px;
+  background: var(--primary-soft); color: var(--primary); font-weight: 600; font-size: 13px;
+}
+.picked-remove { border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
+.picked-remove:hover { background: rgba(63, 55, 224, .12); }
+.combo { position: relative; }
+.combo input::placeholder { color: #a3a8b3; }
+.combo-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; margin: 0; padding: 4px; list-style: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 24px rgba(16, 24, 40, .14);
+  max-height: 280px; overflow-y: auto;
+}
+.combo-list li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+.combo-list li[aria-selected="true"], .combo-list li:hover { background: var(--primary-soft); }
+.combo-list li.note { color: var(--muted); cursor: default; background: none; font-size: 13px; }
+
+/* favourite teams in match cards */
+.fav-star { display: inline-grid; place-items: center; color: #e7a10b; flex: none; }
+.fav-star svg { width: 13px; height: 13px; }
+.fav-section { margin-bottom: 18px; }
+.fav-section .league-head .eyebrow svg { width: 16px; height: 16px; color: #e7a10b; }
+
+/* ---------- match detail hero (logos instead of big names) ---------- */
+.match-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 4px; }
+.hero-team { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
+.hero-team > span { font-size: 13px; font-weight: 600; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crest.xl { width: 60px; height: 60px; }
+.crest.tla.xl { font-size: 15px; }
+.hero-mid { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 6px; }
+.hero-mid > span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.hero-time { font-size: 24px; font-weight: 800; }
+.hero-score { font-size: 30px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+.hero-meta { text-align: center; margin-top: 10px; }
+@media (min-width: 520px) { .crest.xl { width: 76px; height: 76px; } .hero-team > span { font-size: 14px; } }
+
+/* ---------- comments & who reacted ---------- */
+.bet-wrap + .bet-wrap { border-top: 1px solid var(--line); }
+.bet-wrap .list-item { border-top: 0; }
+.bet-actions { display: flex; gap: 6px; align-items: center; }
+.comment-btn { text-decoration: none !important; }
+.comment-btn[aria-expanded="true"] { background: var(--primary-soft); border-color: #c9c6ff; color: var(--primary); }
+.thread { padding: 0 16px 14px 62px; }
+@media (max-width: 420px) {
+  .bet { flex-wrap: wrap; }
+  .bet .bet-actions { width: 100%; justify-content: flex-end; }
+  .thread { padding-left: 16px; }
+}
+.thread-card { padding: 14px 16px; }
+.who-reacted { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+.who { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.who svg { width: 14px; height: 14px; }
+.who.like { color: var(--success); } .who.dislike { color: var(--danger); }
+.comments { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 10px; }
+.comments .c { display: flex; gap: 8px; font-size: 14px; }
+.avatar.xs { width: 26px; height: 26px; font-size: 12px; }
+.comment-form { display: flex; gap: 8px; }
+.comment-form input { min-height: 38px; padding: 6px 12px; }
+.comment-form .btn { min-height: 38px; padding: 0 12px; }
+
+/* ---------- community visits ---------- */
+.visit + .visit { border-top: 1px solid var(--line); }
+.visit .list-item { border-top: 0; }
+.visit-row { flex-wrap: wrap; }
+.visit-match { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 200px; color: inherit; text-decoration: none !important; }
+.visit-match .teams { display: block; }
+.visit-match .team { font-size: 14px; }
+.going-count { display: block; margin-top: 6px; color: var(--primary); font-weight: 600; }
+.attend { display: flex; gap: 6px; }
+.attend-btn {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.attend-btn svg { width: 15px; height: 15px; }
+.attend-btn.yes[aria-pressed="true"] { background: var(--success-soft); border-color: #a7e3bb; color: var(--success); }
+.attend-btn.no[aria-pressed="true"] { background: #f1f2f6; border-color: #cfd3db; color: var(--ink); }
+@media (max-width: 420px) { .attend { width: 100%; } .attend-btn { flex: 1; justify-content: center; } }
+.who-panel { padding: 0 16px 14px; }
+.people { display: flex; flex-wrap: wrap; gap: 6px; }
+.person { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: #f6f7f9; font-size: 13px; font-weight: 600; }
+.section-head .small svg { width: 14px; height: 14px; vertical-align: -2px; }

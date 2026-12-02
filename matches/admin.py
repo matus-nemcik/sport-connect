@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .models import League, Match, Prediction, Reaction, SyncState, Team
+from .models import BetComment, League, Match, Prediction, Reaction, SyncState, Team
 
 
 @admin.register(League)
@@ -45,3 +45,9 @@ class PredictionAdmin(admin.ModelAdmin):
 
 admin.site.register(Reaction)
 admin.site.register(SyncState)
+
+
+@admin.register(BetComment)
+class BetCommentAdmin(admin.ModelAdmin):
+    list_display = ("user", "prediction", "text", "created_at")
+    search_fields = ("text", "user__nickname")

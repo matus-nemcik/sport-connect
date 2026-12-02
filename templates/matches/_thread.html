@@ -1,0 +1,22 @@
+{% load ui %}
+{# Who reacted to the tip `p` and its comment thread. #}
+{% if p.likers or p.dislikers %}
+<div class="who-reacted small">
+  {% if p.likers %}<span class="who like">{% icon "thumb-up" %}<span data-names="like">{{ p.likers|names }}</span></span>{% endif %}
+  {% if p.dislikers %}<span class="who dislike">{% icon "thumb-down" %}<span data-names="dislike">{{ p.dislikers|names }}</span></span>{% endif %}
+</div>
+{% endif %}
+<ul class="comments" data-comments>
+  {% for c in p.thread %}
+  <li class="c"><span class="avatar xs">{{ c.user.initial }}</span>
+    <div><strong>{{ c.user.nickname }}</strong> <span class="muted small">{{ c.created_at|timesince }} ago</span><div>{{ c.text }}</div></div></li>
+  {% empty %}
+  <li class="c-empty small muted" data-empty>No comments yet.</li>
+  {% endfor %}
+</ul>
+<form method="post" action="{% url 'matches:comment' p.pk %}" class="comment-form" data-comment-form>
+  {% csrf_token %}<input type="hidden" name="community" value="{{ community.pk|default:'' }}">
+  <label class="sr-only" for="c-{{ p.pk }}">Write a comment</label>
+  <input type="text" id="c-{{ p.pk }}" name="text" maxlength="280" placeholder="Write a comment…" autocomplete="off" required>
+  <button class="btn sm" type="submit" aria-label="Send comment">{% icon "send" %}</button>
+</form>

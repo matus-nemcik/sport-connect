@@ -65,3 +65,16 @@ class Invitation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["community", "email"], name="unique_invitation")]
+
+
+class Attendance(models.Model):
+    """Whether a member is going to watch a match together with the community (Visits)."""
+
+    community = models.ForeignKey(Community, on_delete=models.CASCADE, related_name="attendances")
+    match = models.ForeignKey("matches.Match", on_delete=models.CASCADE, related_name="attendances")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="attendances")
+    going = models.BooleanField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["community", "match", "user"], name="one_answer_per_match")]

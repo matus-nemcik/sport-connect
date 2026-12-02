@@ -9,9 +9,10 @@ class UserAdmin(BaseUserAdmin):
     ordering = ("email",)
     list_display = ("email", "nickname", "location", "is_staff")
     search_fields = ("email", "nickname")
+    filter_horizontal = ("favorite_leagues", "favorite_teams", "groups", "user_permissions")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Profile", {"fields": ("nickname", "location", "favorite_league", "favorite_team")}),
+        ("Profile", {"fields": ("nickname", "location", "favorite_leagues", "favorite_teams")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Dates", {"fields": ("last_login", "date_joined")}),
     )

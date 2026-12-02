@@ -143,3 +143,18 @@ class SyncState(models.Model):
     key = models.CharField(max_length=40, unique=True)
     last_run = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True)
+
+
+class BetComment(models.Model):
+    """A comment under someone's tip (community bets)."""
+
+    prediction = models.ForeignKey(Prediction, on_delete=models.CASCADE, related_name="bet_comments")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bet_comments")
+    text = models.CharField(max_length=280)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.user}: {self.text[:30]}"
