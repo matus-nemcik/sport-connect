@@ -274,8 +274,11 @@
   var box = document.querySelector("[data-club-search]");
   if (!box || !window.fetch) return;
   var input = box.querySelector("input");
-  var list = box.querySelector(".combo-list");
+  var list = document.getElementById("club-results");
+  var clear = box.querySelector("[data-search-clear]");
+  var applied = input.value;  // text already used to filter the list (from the URL)
   var items = [], active = -1, timer, lastQ = null, seq = 0;
+  function toggleClear() { clear.hidden = !input.value; }
 
   function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
   function crest(t) {
@@ -313,7 +316,18 @@
       .catch(close);
   }
 
-  input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(search, 180); });
+  input.addEventListener("input", function () { toggleClear(); clearTimeout(timer); timer = setTimeout(search, 180); });
+  // X: empty the box; if the list was filtered by this text, show the full list again.
+  clear.addEventListener("click", function () {
+    input.value = ""; toggleClear(); close(); lastQ = "";
+    if (applied) {
+      var url = new URL(window.location.href);
+      url.searchParams.delete("q");
+      window.location.href = url.toString();
+    } else {
+      input.focus();
+    }
+  });
   input.addEventListener("focus", function () { lastQ = null; search(); });
   input.addEventListener("keydown", function (e) {
     if (list.hidden || !items.length) return;
@@ -327,5 +341,5 @@
     var li = e.target.closest("li[data-i]");
     if (li) { e.preventDefault(); e.stopPropagation(); open(items[+li.dataset.i]); }
   });
-  document.addEventListener("pointerdown", function (e) { if (!box.contains(e.target)) close(); });
+  document.addEventListener("pointerdown", function (e) { if (!box.contains(e.target) && !list.contains(e.target)) close(); });
 })();
