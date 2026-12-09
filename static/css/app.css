@@ -449,3 +449,15 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 .hero-league { display: inline-flex; align-items: center; gap: 2px; }
 .help svg { width: 13px; height: 13px; vertical-align: -2px; }
 @media (max-width: 420px) { .wide-only { display: none; } }
+
+/* ---------- league label in cards (My bets, group Bets) ---------- */
+.card-league { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.group-count { color: var(--primary); font-weight: 600; white-space: nowrap; }
+.group-bet + .group-bet { margin-top: 8px; }
+.group-bet .match-card + .match-card { margin-top: 0; }
+.group-tips { margin: 6px 0 4px 18px; }
+.group-tips .list { box-shadow: none; border: 1px solid var(--line); }
+.open-match { display: inline-flex; align-items: center; gap: 2px; margin: 8px 0 4px 4px; font-weight: 600; }
+.open-match svg { width: 14px; height: 14px; }
+.match-card .card-link[aria-expanded="true"] ~ svg { transform: rotate(90deg); }
+.match-card > .card > svg { transition: transform .15s; }

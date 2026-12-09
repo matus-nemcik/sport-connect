@@ -1,0 +1,7 @@
+{% load ui %}
+{# Quick filter chips: All, Favourites, one per league. `extra` keeps other query parameters. #}
+<div class="chips" aria-label="Filter by league" style="padding-top:0;margin-bottom:12px">
+  <a class="chip" href="?{{ extra }}" {% if not league_code %}aria-current="true"{% endif %}>All</a>
+  {% if has_favorites %}<a class="chip" href="?{{ extra }}{% if extra %}&amp;{% endif %}league=fav" {% if league_code == 'fav' %}aria-current="true"{% endif %}>{% icon "star" True %}Favourites</a>{% endif %}
+  {% for l in chip_leagues %}<a class="chip" href="?{{ extra }}{% if extra %}&amp;{% endif %}league={{ l.code }}" {% if league_code == l.code %}aria-current="true"{% endif %}>{{ l.name }}</a>{% endfor %}
+</div>

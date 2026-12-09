@@ -1,0 +1,18 @@
+{% load ui %}
+<div class="group-bet" id="gb-wrap-{{ m.pk }}">
+  {% include "matches/_card.html" with group_mode=True show_league=True %}
+  <div class="group-tips" id="gb-{{ m.pk }}" {% if open_match != m.pk|stringformat:'s' %}hidden{% endif %}>
+    <div class="list">
+      {% for p in m.group_tips %}
+      <div class="list-item bet">
+        <div class="avatar">{{ p.user.initial }}</div>
+        <div class="grow"><strong>{{ p.user.nickname }}</strong>{% if p.user == user %} <span class="tag">You</span>{% endif %}
+          {% if p.comment %}<div class="comment">“{{ p.comment }}”</div>{% endif %}</div>
+        <div class="bet-score">{{ p.score }}</div>
+        {% if p.points is not None %}<span class="tag {% if p.points == 3 %}success{% elif p.points %}primary{% endif %}">+{{ p.points }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <a class="small open-match" href="{% url 'matches:detail' m.pk %}?community={{ community.pk }}#community-bets">Open match – like &amp; comment {% icon "chevron" %}</a>
+  </div>
+</div>

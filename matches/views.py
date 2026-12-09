@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from communities.models import Community
 
+from .cards import annotate_cards, chip_context, chip_filter
 from .football_data import sync_if_stale
 from .models import BetComment, League, Match, Prediction, Reaction, Team
 
@@ -248,15 +249,19 @@ def comment(request, pk):
 
 @login_required
 def my_bets(request):
-    preds = list(Prediction.objects.filter(user=request.user)
-                 .select_related("match", "match__league", "match__home_team", "match__away_team")
-                 .order_by("match__kickoff"))
-    upcoming = [p for p in preds if p.match.is_open]
-    in_play = [p for p in preds if not p.match.is_open and p.points is None]
-    finished = sorted((p for p in preds if p.points is not None), key=lambda p: p.match.kickoff, reverse=True)
+    user = request.user
+    code = request.GET.get("league", "")
+    matches = list(Match.objects.filter(predictions__user=user)
+                   .select_related("league", "home_team", "away_team").order_by("kickoff"))
+    annotate_cards(matches, user)
+    ctx = chip_context(matches, user, code)
+    matches = chip_filter(matches, user, code)
+    upcoming = [m for m in matches if m.is_open]
+    in_play = [m for m in matches if not m.is_open and m.my_tip.points is None]
+    finished = sorted((m for m in matches if m.my_tip.points is not None), key=lambda m: m.kickoff, reverse=True)
     return render(request, "matches/my_bets.html", {
-        "upcoming": upcoming, "in_play": in_play, "finished": finished,
-        "stats": request.user.stats(), "nav": "bets",
+        **ctx, "upcoming": upcoming, "in_play": in_play, "finished": finished,
+        "stats": user.stats(), "nav": "bets",
     })
 
 

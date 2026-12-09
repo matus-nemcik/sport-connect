@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
+from matches.cards import annotate_cards, chip_context, chip_filter
 from matches.models import League, Match, Prediction
 
 from .models import Attendance, Community, Invitation, Membership
@@ -131,26 +132,36 @@ def community_detail(request, pk, tab="rankings"):
     elif tab == "rankings":
         ctx["rows"] = community_ranking(community)
     elif tab == "bets":
-        now = timezone.now()
-        member_ids = community.members.values_list("pk", flat=True)
-        matches = (Match.objects.filter(predictions__user__in=member_ids).distinct()
-                   .select_related("home_team", "away_team", "league").order_by("-kickoff")[:30])
-        upcoming = Match.objects.filter(status=Match.SCHEDULED, kickoff__gt=now).select_related(
-            "home_team", "away_team").order_by("kickoff")[:10]
-        options = list({m.pk: m for m in list(upcoming) + list(matches)}.values())
-        options.sort(key=lambda m: m.kickoff)
-        selected = None
-        if request.GET.get("match"):
-            selected = next((m for m in options if str(m.pk) == request.GET["match"]), None)
-        if selected is None and options:
-            selected = next((m for m in options if m.kickoff > now), options[-1])
-        ctx["match_options"] = options
-        ctx["selected"] = selected
-        ctx["bets"] = (Prediction.objects.filter(match=selected, user__in=member_ids).select_related("user")
-                       .order_by("user__nickname") if selected else [])
+        ctx.update(_group_bets_context(request, community))
     elif tab == "visits":
         ctx.update(_visits_context(request, community))
     return render(request, "communities/detail.html", ctx)
+
+
+def _group_bets_context(request, community):
+    """Matches tipped by members of the group, as cards; a click shows everyone's tips."""
+    user = request.user
+    now = timezone.now()
+    member_ids = list(community.members.values_list("pk", flat=True))
+    matches = list(Match.objects.filter(predictions__user__in=member_ids, kickoff__gte=now - timedelta(days=30))
+                   .distinct().select_related("league", "home_team", "away_team").order_by("kickoff"))
+    annotate_cards(matches, user)
+    code = request.GET.get("league", "")
+    chips = chip_context(matches, user, code)
+    matches = chip_filter(matches, user, code)
+    tips = (Prediction.objects.filter(match__in=[m.pk for m in matches], user__in=member_ids)
+            .select_related("user").order_by("user__nickname"))
+    by_match = {}
+    for p in tips:
+        by_match.setdefault(p.match_id, []).append(p)
+    for m in matches:
+        m.group_tips = by_match.get(m.pk, [])
+    return {
+        **chips,
+        "bet_upcoming": [m for m in matches if m.status != Match.FINISHED],
+        "bet_finished": sorted((m for m in matches if m.status == Match.FINISHED), key=lambda m: m.kickoff, reverse=True),
+        "open_match": request.GET.get("match", ""),
+    }
 
 
 VISIT_DAYS = 7

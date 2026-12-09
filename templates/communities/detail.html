@@ -71,29 +71,22 @@
   {% include "communities/_ranking_list.html" %}
 
 {% elif tab == 'bets' %}
-  {% if match_options %}
-  <form method="get" class="field" data-autosubmit>
-    <label for="match">Match</label>
-    <select id="match" name="match">
-      {% for m in match_options %}<option value="{{ m.pk }}" {% if m.pk == selected.pk %}selected{% endif %}>{{ m.home_team }} vs {{ m.away_team }} · {{ m.kickoff|date:"j.n." }}</option>{% endfor %}
-    </select>
-    <noscript><button class="btn sm secondary" style="margin-top:8px">Show</button></noscript>
-  </form>
-  <div class="list">
-    {% for b in bets %}
-    <div class="list-item bet">
-      <div class="avatar">{{ b.user.initial }}</div>
-      <div class="grow"><strong>{{ b.user.nickname }}</strong>{% if b.comment %}<div class="comment">“{{ b.comment }}”</div>{% endif %}</div>
-      <div class="bet-score">{{ b.score }}</div>
-      {% if b.points is not None %}<span class="tag {% if b.points %}success{% endif %}">+{{ b.points }}</span>{% endif %}
-    </div>
-    {% empty %}
-    <div class="empty">No member has tipped this match yet.</div>
-    {% endfor %}
-  </div>
-  <a class="btn secondary block" style="margin-top:12px" href="{% url 'matches:detail' selected.pk %}?community={{ community.pk }}">Open match{% icon "chevron" %}</a>
-  {% else %}
-  <div class="card empty">No matches to show yet.</div>
+  {% include "partials/league_chips.html" %}
+  {% if not bet_upcoming and not bet_finished %}
+  <div class="card empty">{% if league_code %}<strong>No tips for this filter</strong><a href="?">Show all</a>
+    {% else %}<strong>Nobody in this group has tipped yet</strong><a href="{% url 'matches:list' %}">Tip a match</a> and your friends will see it here.{% endif %}</div>
+  {% endif %}
+  {% if bet_upcoming %}
+  <section>
+    <div class="league-head"><span class="eyebrow">Upcoming &amp; live</span></div>
+    {% for m in bet_upcoming %}{% include "communities/_group_bet.html" %}{% endfor %}
+  </section>
+  {% endif %}
+  {% if bet_finished %}
+  <section>
+    <div class="league-head"><span class="eyebrow">Finished</span></div>
+    {% for m in bet_finished %}{% include "communities/_group_bet.html" %}{% endfor %}
+  </section>
   {% endif %}
 {% elif tab == 'visits' %}
   <p class="small muted" style="margin:-4px 0 10px">Going to watch a match together? Let the group know. Matches in the next {{ visit_days }} days.</p>

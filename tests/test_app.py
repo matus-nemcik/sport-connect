@@ -346,3 +346,37 @@ class CommunityTabsTests(TestCase):
         order = [html.index(f">{t}</a>") for t in ("Rankings", "Bets", "Visits", "Members")]
         self.assertEqual(order, sorted(order))
         self.assertEqual(self.client.get(reverse("communities:members", args=[c.pk])).context["tab"], "members")
+
+
+class BetListsTests(TestCase):
+    def setUp(self):
+        self.u = User.objects.create_user("b1@x.sk", "pw", nickname="B1")
+        self.v = User.objects.create_user("b2@x.sk", "pw", nickname="B2")
+        self.c = Community.objects.create(name="G", owner=self.u)
+        for x in (self.u, self.v):
+            Membership.objects.create(community=self.c, user=x)
+        pl = League.objects.create(code="PL", name="Premier League", order=1)
+        self.m1 = make_match()  # La Liga (PD)
+        self.m2 = Match.objects.create(league=pl, home_team=Team.objects.create(name="Arsenal"),
+                                       away_team=Team.objects.create(name="Chelsea"),
+                                       kickoff=timezone.now() + timedelta(days=2))
+        Prediction.objects.create(user=self.u, match=self.m1, home_score=1, away_score=0)
+        Prediction.objects.create(user=self.u, match=self.m2, home_score=2, away_score=2)
+        Prediction.objects.create(user=self.v, match=self.m2, home_score=0, away_score=1)
+        self.client.force_login(self.u)
+
+    def test_my_bets_cards_and_league_filter(self):
+        r = self.client.get(reverse("matches:my_bets"))
+        self.assertEqual({m.pk for m in r.context["upcoming"]}, {self.m1.pk, self.m2.pk})
+        self.assertContains(r, 'class="match-card"')
+        r = self.client.get(reverse("matches:my_bets"), {"league": "PL"})
+        self.assertEqual([m.pk for m in r.context["upcoming"]], [self.m2.pk])
+        self.u.favorite_teams.add(self.m1.home_team)
+        r = self.client.get(reverse("matches:my_bets"), {"league": "fav"})
+        self.assertEqual([m.pk for m in r.context["upcoming"]], [self.m1.pk])
+
+    def test_group_bets_list_with_members_tips(self):
+        r = self.client.get(reverse("communities:bets", args=[self.c.pk]), {"league": "PL"})
+        [m] = r.context["bet_upcoming"]
+        self.assertEqual([p.user.nickname for p in m.group_tips], ["B1", "B2"])
+        self.assertNotContains(r, "<select")
