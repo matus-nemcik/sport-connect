@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -263,6 +264,70 @@ def my_bets(request):
         **ctx, "upcoming": upcoming, "in_play": in_play, "finished": finished,
         "stats": user.stats(), "nav": "bets",
     })
+
+
+def _same_club(team):
+    """The club may exist twice (demo data vs. API), so match teams by name."""
+    return Q(home_team__name__iexact=team.name) | Q(away_team__name__iexact=team.name)
+
+
+@login_required
+def team_search(request):
+    """Club suggestions for the Matches search box (2+ characters)."""
+    q = request.GET.get("q", "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+    now = timezone.now()
+    teams = (Team.objects.filter(Q(name__icontains=q) | Q(short_name__icontains=q) | Q(tla__iexact=q))
+             .annotate(upcoming=Count("home_matches", filter=Q(home_matches__kickoff__gt=now), distinct=True)
+                       + Count("away_matches", filter=Q(away_matches__kickoff__gt=now), distinct=True))
+             .order_by("-upcoming", "name")[:30])
+    results, seen = [], set()
+    for t in teams:
+        if t.name.lower() in seen:
+            continue
+        seen.add(t.name.lower())
+        results.append({"id": t.pk, "name": t.name, "crest": t.crest_url, "tla": t.tla or t.name[:3].upper(),
+                        "upcoming": t.upcoming, "url": reverse("matches:team", args=[t.pk])})
+        if len(results) == 8:
+            break
+    return JsonResponse({"results": results})
+
+
+@login_required
+def team_page(request, pk):
+    """A club: crest, name, favourite star and only its matches."""
+    team = get_object_or_404(Team, pk=pk)
+    user = request.user
+    now = timezone.now()
+    matches = list(Match.objects.filter(_same_club(team), kickoff__gte=now - timedelta(days=30))
+                   .exclude(status=Match.CANCELLED)
+                   .select_related("league", "home_team", "away_team").order_by("kickoff"))
+    annotate_cards(matches, user)
+    upcoming = [m for m in matches if m.status != Match.FINISHED and m.kickoff > now - timedelta(hours=3)]
+    results = sorted((m for m in matches if m not in upcoming), key=lambda m: m.kickoff, reverse=True)
+    leagues = sorted({m.league.name for m in matches})
+    is_fav = user.favorite_teams.filter(name__iexact=team.name).exists()
+    return render(request, "matches/team.html", {
+        "team": team, "upcoming": upcoming, "results": results, "leagues": leagues,
+        "is_fav": is_fav, "nav": "matches",
+    })
+
+
+@login_required
+@require_POST
+def delete_tip(request, pk):
+    """Cancel my tip before kickoff; its comments and reactions go with it."""
+    match = get_object_or_404(Match, pk=pk)
+    tip = Prediction.objects.filter(user=request.user, match=match).first()
+    if tip is None:
+        return redirect(match.get_absolute_url())
+    if not match.is_open:
+        messages.error(request, "The match has started, the tip can no longer be cancelled.")
+        return redirect(match.get_absolute_url())
+    tip.delete()  # cascades to BetComment and Reaction
+    messages.success(request, "Tip cancelled")
+    return redirect(match.get_absolute_url())
 
 
 def _favourite_response(request, is_fav, label):

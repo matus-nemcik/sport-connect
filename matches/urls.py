@@ -11,4 +11,7 @@ urlpatterns = [
     path("my-bets/", views.my_bets, name="my_bets"),
     path("leagues/<str:code>/favourite/", views.toggle_favorite_league, name="favorite_league"),
     path("teams/<int:pk>/favourite/", views.toggle_favorite_team, name="favorite_team"),
+    path("teams/<int:pk>/", views.team_page, name="team"),
+    path("teams/search/", views.team_search, name="team_search"),
+    path("<int:pk>/tip/delete/", views.delete_tip, name="delete_tip"),
 ]

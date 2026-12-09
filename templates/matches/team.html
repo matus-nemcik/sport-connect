@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ team.name }}{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'matches:list' %}">{% icon "back" %}Matches</a>
+<div class="card team-hero">
+  {% crest team "xl" %}
+  <div class="grow">
+    <h1>{{ team.name }}</h1>
+    {% if leagues %}<div class="small muted">{{ leagues|join:" · " }}</div>{% endif %}
+  </div>
+  {% fav_star "team" team is_fav %}
+</div>
+
+<section class="section">
+  <div class="league-head"><span class="eyebrow">Upcoming</span></div>
+  {% for m in upcoming %}{% include "matches/_card.html" with show_league=True %}{% empty %}
+  <div class="card empty">No upcoming matches loaded yet. Fixtures for the next two weeks appear here.</div>
+  {% endfor %}
+</section>
+
+{% if results %}
+<section class="section">
+  <div class="league-head"><span class="eyebrow">Recent results</span></div>
+  {% for m in results %}{% include "matches/_card.html" with show_league=True %}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

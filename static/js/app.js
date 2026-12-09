@@ -1,20 +1,11 @@
 // Small progressive enhancements; every page also works without JavaScript.
 (function () {
-  // Auto-submit selects (community / match pickers) and debounce the team search.
+  // Auto-submit selects (community / match pickers). The team search does NOT reload while
+  // typing (that closed the phone keyboard); it suggests clubs instead, see the club search below.
   document.querySelectorAll("form[data-autosubmit]").forEach(function (form) {
     form.querySelectorAll("select").forEach(function (s) {
       s.addEventListener("change", function () { form.submit(); });
     });
-    var search = form.querySelector("input[type=search]");
-    if (search) {
-      var t;
-      search.addEventListener("input", function () {
-        clearTimeout(t);
-        t = setTimeout(function () { form.submit(); }, 450);
-      });
-      // keep the caret at the end after the page reloads with results
-      if (search.value) { search.focus(); var v = search.value; search.value = ""; search.value = v; }
-    }
   });
 
   // +/- steppers for score inputs
@@ -275,4 +266,66 @@
       .catch(function () { form.submit(); })
       .finally(function () { btn.disabled = false; });
   });
+})();
+
+// Club search on Matches: suggestions appear under the box while typing (no page reload, so the
+// phone keyboard stays open). Tapping a club opens its page; Enter / Search still filters the list.
+(function () {
+  var box = document.querySelector("[data-club-search]");
+  if (!box || !window.fetch) return;
+  var input = box.querySelector("input");
+  var list = box.querySelector(".combo-list");
+  var items = [], active = -1, timer, lastQ = null, seq = 0;
+
+  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+  function crest(t) {
+    return t.crest ? '<img class="crest" src="' + esc(t.crest) + '" alt="">' : '<span class="crest tla">' + esc(t.tla) + "</span>";
+  }
+  function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; }
+  function render(html) { list.innerHTML = html; list.hidden = false; input.setAttribute("aria-expanded", "true"); }
+  function highlight(i) {
+    list.querySelectorAll("li[data-i]").forEach(function (li, j) { li.setAttribute("aria-selected", j === i ? "true" : "false"); });
+    active = i;
+  }
+  // Keep the list visible until the page changes: hiding it first let the tap "fall through"
+  // to the league chip underneath.
+  function open(t) { input.blur(); window.location.href = t.url; }
+
+  function search() {
+    var q = input.value.trim();
+    if (q === lastQ) return;
+    lastQ = q;
+    if (q.length < 2) { close(); return; }
+    var my = ++seq;
+    fetch(box.dataset.url + "?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (my !== seq) return;  // an older answer arrived late
+        items = data.results;
+        if (!items.length) { render('<li class="note">No club found for “' + esc(q) + '”</li>'); return; }
+        render(items.map(function (t, i) {
+          var meta = t.upcoming ? t.upcoming + (t.upcoming === 1 ? " match" : " matches") : "";
+          return '<li role="option" data-i="' + i + '" aria-selected="false">' + crest(t) + "<span>" + esc(t.name) +
+            '</span><span class="meta">' + meta + "</span></li>";
+        }).join(""));
+        active = -1;
+      })
+      .catch(close);
+  }
+
+  input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(search, 180); });
+  input.addEventListener("focus", function () { lastQ = null; search(); });
+  input.addEventListener("keydown", function (e) {
+    if (list.hidden || !items.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); highlight((active + 1) % items.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); highlight((active - 1 + items.length) % items.length); }
+    else if (e.key === "Enter" && active >= 0) { e.preventDefault(); open(items[active]); }
+    else if (e.key === "Escape") { close(); }
+  });
+  list.addEventListener("pointerdown", function (e) { e.preventDefault(); });  // keep focus in the box
+  list.addEventListener("click", function (e) {
+    var li = e.target.closest("li[data-i]");
+    if (li) { e.preventDefault(); e.stopPropagation(); open(items[+li.dataset.i]); }
+  });
+  document.addEventListener("pointerdown", function (e) { if (!box.contains(e.target)) close(); });
 })();

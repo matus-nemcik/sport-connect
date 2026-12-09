@@ -4,13 +4,13 @@
 {% block content %}
 <a class="back" href="{% url 'matches:list' %}{% if not match.is_open %}?tab=closed{% endif %}">{% icon "back" %}Matches</a>
 <div class="match-hero">
-  <div class="hero-team"><div class="hero-crest">{% crest match.home_team "xl" %}{% fav_star "team" match.home_team match.home_fav %}</div><span>{{ match.home_team.name }}</span></div>
+  <div class="hero-team"><div class="hero-crest"><a href="{% url 'matches:team' match.home_team.pk %}" aria-label="{{ match.home_team.name }} matches">{% crest match.home_team "xl" %}</a>{% fav_star "team" match.home_team match.home_fav %}</div><a class="hero-name" href="{% url 'matches:team' match.home_team.pk %}">{{ match.home_team.name }}</a></div>
   <div class="hero-mid">
     {% if match.has_result %}<b class="hero-score">{{ match.home_score }} : {{ match.away_score }}</b>
     {% else %}<b class="hero-time">{{ match.kickoff|time:"H:i" }}</b>{% endif %}
     <span>{% if match.status == "LIVE" %}<span class="tag danger">Live</span>{% else %}{{ match.kickoff|date:"D j.n." }}{% endif %}</span>
   </div>
-  <div class="hero-team"><div class="hero-crest">{% crest match.away_team "xl" %}{% fav_star "team" match.away_team match.away_fav %}</div><span>{{ match.away_team.name }}</span></div>
+  <div class="hero-team"><div class="hero-crest"><a href="{% url 'matches:team' match.away_team.pk %}" aria-label="{{ match.away_team.name }} matches">{% crest match.away_team "xl" %}</a>{% fav_star "team" match.away_team match.away_fav %}</div><a class="hero-name" href="{% url 'matches:team' match.away_team.pk %}">{{ match.away_team.name }}</a></div>
 </div>
 <div class="hero-meta small muted"><span class="hero-league">{{ match.league }}{% fav_star "league" match.league match.league_fav "sm" %}</span>{% if match.venue_display %}<span>· {{ match.venue_display }}</span>{% endif %}</div>
 
@@ -65,6 +65,10 @@
         <div class="grow small muted">{{ match.home_team }} – {{ match.away_team }}{% if my_tip.comment %}<br>“{{ my_tip.comment }}”{% endif %}</div>
         <a class="btn secondary sm" href="?edit=1">{% icon "edit" %}Edit tip</a>
       </div>
+      <form method="post" action="{% url 'matches:delete_tip' match.pk %}" class="cancel-tip"
+            data-confirm="Cancel your tip {{ my_tip.score }}? Its comments and reactions will be deleted too.">
+        {% csrf_token %}<button class="link-btn danger small" type="submit">{% icon "x" %}Cancel tip</button>
+      </form>
       <p class="help" style="margin-bottom:0">You can change your tip until {{ match.kickoff|date:"D j.n." }} {{ match.kickoff|time:"H:i" }}. Find all your tips in <a href="{% url 'matches:my_bets' %}">My bets</a>.</p>
     {% endif %}
   </div>

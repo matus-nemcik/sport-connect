@@ -480,3 +480,30 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 .card.has-league .teams { grid-column: 2; grid-row: 2; }
 .card.has-league .match-side { grid-column: 3; grid-row: 2; }
 .card.has-league > svg { grid-column: 4; grid-row: 2; }
+
+/* ---------- no double-tap zoom on phones; 16px inputs so iOS does not zoom when typing ---------- */
+html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+input, select, textarea { font-size: 16px !important; }
+
+/* ---------- club links in cards and match detail ---------- */
+.team-link { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: inherit; text-decoration: none !important; position: relative; z-index: 2; }
+.team-link:hover .name { text-decoration: underline; }
+.match-card .team .team-link .name { pointer-events: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-name { font-size: 13px; font-weight: 600; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none !important; }
+@media (min-width: 520px) { .hero-name { font-size: 14px; } }
+.hero-crest > a { display: grid; place-items: center; }
+
+/* ---------- club page ---------- */
+.team-hero { display: flex; align-items: center; gap: 14px; }
+.team-hero h1 { font-size: 22px; }
+.team-hero .star-btn svg { width: 24px; height: 24px; }
+
+/* ---------- cancel tip ---------- */
+.cancel-tip { margin-top: 10px; }
+.cancel-tip .link-btn { display: inline-flex; align-items: center; gap: 4px; }
+.cancel-tip svg { width: 14px; height: 14px; }
+
+/* ---------- club suggestions under the search box ---------- */
+.search.combo .combo-list li { font-size: 15px; }
+.search.combo .combo-list .crest { width: 22px; height: 22px; }
+.search.combo .combo-list .meta { margin-left: auto; font-size: 12px; color: var(--muted); }

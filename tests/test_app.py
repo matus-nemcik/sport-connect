@@ -8,7 +8,7 @@ from accounts.models import User
 from communities.models import Community, Invitation, Membership
 from communities.ranking import community_ranking
 from matches.football_data import import_payload
-from matches.models import League, Match, Prediction, Team
+from matches.models import BetComment, League, Match, Prediction, Reaction, Team
 from matches.scoring import points_for
 
 
@@ -409,3 +409,34 @@ class CatchUpTests(TestCase):
         old.refresh_from_db()
         self.assertEqual(old.status, Match.FINISHED)
         self.assertEqual(user.stats()["points"], 3)
+
+
+class ClubPageAndCancelTipTests(TestCase):
+    def setUp(self):
+        self.u = User.objects.create_user("k@x.sk", "pw", nickname="K")
+        self.other = User.objects.create_user("o2@x.sk", "pw", nickname="O")
+        self.client.force_login(self.u)
+        self.m = make_match()
+        self.tip = Prediction.objects.create(user=self.u, match=self.m, home_score=1, away_score=0)
+
+    def test_club_search_and_page(self):
+        r = self.client.get(reverse("matches:team_search"), {"q": "fc"})
+        self.assertEqual([t["name"] for t in r.json()["results"]], ["FC Barcelona"])
+        self.assertEqual(self.client.get(reverse("matches:team_search"), {"q": "f"}).json()["results"], [])
+        r = self.client.get(reverse("matches:team", args=[self.m.home_team.pk]))
+        self.assertContains(r, "FC Barcelona")
+        self.assertEqual([m.pk for m in r.context["upcoming"]], [self.m.pk])
+
+    def test_cancel_tip_deletes_comments_and_reactions(self):
+        BetComment.objects.create(prediction=self.tip, user=self.other, text="no way")
+        Reaction.objects.create(prediction=self.tip, user=self.other, value=Reaction.DISLIKE)
+        self.client.post(reverse("matches:delete_tip", args=[self.m.pk]))
+        self.assertFalse(Prediction.objects.exists())
+        self.assertFalse(BetComment.objects.exists())
+        self.assertFalse(Reaction.objects.exists())
+
+    def test_cannot_cancel_after_kickoff(self):
+        self.m.kickoff = timezone.now() - timedelta(minutes=5)
+        self.m.save()
+        self.client.post(reverse("matches:delete_tip", args=[self.m.pk]))
+        self.assertTrue(Prediction.objects.exists())

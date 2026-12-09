@@ -9,14 +9,16 @@
 
 <div class="toolbar" data-toolbar>
   <div class="toolbar-row">
-    <form method="get" role="search" class="grow" data-autosubmit>
+    <form method="get" role="search" class="grow">
       <input type="hidden" name="tab" value="{{ tab }}">
       {% if league_code %}<input type="hidden" name="league" value="{{ league_code }}">{% endif %}
       {% if when %}<input type="hidden" name="when" value="{{ when }}">{% endif %}
       {% if untipped %}<input type="hidden" name="untipped" value="1">{% endif %}
-      <div class="search">{% icon "search" %}
-        <label class="sr-only" for="q">Search team</label>
-        <input type="search" id="q" name="q" value="{{ q }}" placeholder="Search team" autocomplete="off">
+      <div class="search combo" data-club-search data-url="{% url 'matches:team_search' %}">{% icon "search" %}
+        <label class="sr-only" for="q">Search club</label>
+        <input type="search" id="q" name="q" value="{{ q }}" placeholder="Search club" autocomplete="off" enterkeyhint="search"
+               role="combobox" aria-expanded="false" aria-controls="club-results" aria-autocomplete="list">
+        <ul class="combo-list" id="club-results" role="listbox" hidden></ul>
       </div>
     </form>
     <details class="filter" data-filter>
