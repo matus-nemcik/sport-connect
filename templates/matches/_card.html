@@ -16,7 +16,7 @@
     <div class="match-side">
       {% if m.my_tip %}
         {% if m.my_tip.points is not None %}
-          <span class="tag pts-{{ m.my_tip.points }}"><span class="wide-only">Tip </span>{{ m.my_tip.score }} · +{{ m.my_tip.points }}</span>
+          <span class="tag pts-{{ m.my_tip.points }}"><span class="wide-only">Tip </span>{{ m.my_tip.score }}<span class="pts-sep" aria-hidden="true"></span><span class="sr-only">, </span>+{{ m.my_tip.points }}</span>
         {% else %}
           <span class="tag pts-pending">{% icon "check" %}<span class="wide-only">Tip </span>{{ m.my_tip.score }}</span>
         {% endif %}

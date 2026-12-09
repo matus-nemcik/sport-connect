@@ -467,3 +467,5 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 .tag.pts-0 { background: #fee4e2; color: #b42318; }
 .tag.pts-1 { background: #dbeafe; color: #1d4ed8; }
 .tag.pts-3 { background: #dcfce7; color: #15803d; }
+/* thin white separator leaning right between the tip and its points, e.g. 2:1 / +1 */
+.pts-sep { display: inline-block; width: 1.5px; height: 1.05em; margin: 0 6px; background: #fff; border-radius: 1px; transform: rotate(16deg); vertical-align: -0.15em; }
