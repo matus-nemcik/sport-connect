@@ -153,7 +153,7 @@ class ImportTests(TestCase):
         finished.save()
         import_payload(self.PAYLOAD)
         self.assertEqual(user.stats()["points"], 3)
-        self.assertEqual(League.objects.get(code="PD").name, "Primera Division")
+        self.assertEqual(League.objects.get(code="PD").name, "La Liga")
 
 
 class ReactionTests(TestCase):

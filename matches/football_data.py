@@ -34,6 +34,9 @@ STATUS_MAP = {
     "CANCELLED": Match.CANCELLED,
 }
 
+# Names shown in the app when the API uses a different one.
+LEAGUE_NAMES = {"PD": "La Liga"}
+
 LEAGUE_ORDER = {"PL": 1, "PD": 2, "SA": 3, "BL1": 4, "FL1": 5, "CL": 6}
 
 
@@ -89,7 +92,7 @@ def import_payload(payload):
         code=c.get("code") or comp.get("code"),
         defaults={
             "external_id": c.get("id"),
-            "name": (c.get("name") or c.get("code"))[:80],
+            "name": LEAGUE_NAMES.get(c.get("code")) or (c.get("name") or c.get("code"))[:80],
             "emblem_url": (c.get("emblem") or "")[:200],
             "country": ((rows[0].get("area") or area).get("name") or "")[:60],
             "order": LEAGUE_ORDER.get(c.get("code"), 50),
