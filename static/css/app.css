@@ -472,22 +472,3 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 /* tighter tip badge with a slightly thicker slash */
 .pts-sep { width: 2.5px; margin: 0 3px; }
 .match-side .tag[class*="pts-"] { padding: 2px 7px; gap: 2px; }
-
-/* ---------- card top row: league left, tip badge right; team names get the full width ---------- */
-.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; margin-bottom: 6px; }
-.card-top .card-league { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
-.card-badges { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; position: relative; z-index: 2; pointer-events: none; }
-.card-badges .tag { padding: 1px 7px; font-size: 12px; }
-.card-badges .tag svg { width: 11px; height: 11px; }
-.match-card .team { font-size: 15px; }
-.match-card .team .name { min-width: 0; }
-.match-card .when { min-width: 42px; }
-@media (max-width: 380px) {
-  .match-card .card { padding: 12px 10px 12px 12px; gap: 8px; }
-  .match-card .team { font-size: 14px; gap: 6px; }
-  .match-card .crest { width: 18px; height: 18px; }
-  .match-card .when { min-width: 38px; font-size: 11px; }
-  .match-card .when b { font-size: 13px; }
-  .card-top .card-league { font-size: 10px; letter-spacing: 0; }
-  .match-card .card > svg { width: 14px; }
-}
