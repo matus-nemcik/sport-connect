@@ -298,3 +298,37 @@ class MatchFilterTests(TestCase):
         r = self.client.get(reverse("matches:list"), {"untipped": "1"})
         self.assertEqual([m.pk for _, items in r.context["groups"] for m in items], [today.pk])
         self.assertEqual(r.context["active_filters"], 1)
+
+
+class BulkImportTests(TestCase):
+    def payload(self, n, status="TIMED", score=None):
+        return {
+            "competition": {"id": 2021, "name": "Premier League", "code": "PL"},
+            "matches": [{
+                "id": 1000 + i, "utcDate": "2030-01-01T15:00:00Z", "status": status, "matchday": 1,
+                "homeTeam": {"id": 2 * i + 1, "name": f"Home {i}", "tla": "H"},
+                "awayTeam": {"id": 2 * i + 2, "name": f"Away {i}", "tla": "A"},
+                "score": {"fullTime": {"home": score, "away": score}},
+            } for i in range(n)],
+        }
+
+    def test_query_count_does_not_grow_with_matches(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as small:
+            import_payload(self.payload(2))
+        Match.objects.all().delete(); Team.objects.all().delete()
+        with CaptureQueriesContext(connection) as big:
+            import_payload(self.payload(40))
+        self.assertEqual(Match.objects.count(), 40)
+        self.assertLessEqual(len(big), len(small) + 2)
+
+    def test_reimport_updates_result_and_evaluates(self):
+        import_payload(self.payload(3))
+        user = User.objects.create_user("q@x.sk", "pw", nickname="Q")
+        m = Match.objects.get(external_id=1000)
+        Prediction.objects.create(user=user, match=m, home_score=1, away_score=1)
+        saved, evaluated = import_payload(self.payload(3, status="FINISHED", score=1))
+        self.assertEqual((saved, evaluated), (3, 3))
+        self.assertEqual(user.stats()["points"], 3)
+        self.assertEqual(Team.objects.count(), 6)

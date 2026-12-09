@@ -4,11 +4,12 @@ The free tier allows 10 requests per minute; one sync makes one request per
 competition listed in settings.FOOTBALL_COMPETITIONS.
 """
 import logging
+import threading
 from datetime import timedelta
 
 import requests
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -55,63 +56,100 @@ def fetch_competition_matches(code, date_from, date_to, token=None, timeout=8):
     return resp.json()
 
 
-def _team(data):
-    team, _ = Team.objects.update_or_create(
-        external_id=data["id"],
-        defaults={
-            "name": data.get("name") or data.get("shortName") or "Unknown",
-            "short_name": data.get("shortName") or "",
-            "tla": data.get("tla") or "",
-            "crest_url": data.get("crest") or "",
-        },
-    )
-    return team
+def _team_fields(data):
+    return {
+        "name": data.get("name") or data.get("shortName") or "Unknown",
+        "short_name": (data.get("shortName") or "")[:40],
+        "tla": (data.get("tla") or "")[:5],
+        "crest_url": (data.get("crest") or "")[:200],
+    }
+
+
+MATCH_FIELDS = ["league", "home_team", "away_team", "kickoff", "venue", "matchday", "status",
+                "home_score", "away_score"]
 
 
 @transaction.atomic
 def import_payload(payload):
-    """Store one /competitions/{code}/matches response. Returns (saved, evaluated)."""
+    """Store one /competitions/{code}/matches response. Returns (saved, evaluated).
+
+    Uses a handful of bulk queries instead of several queries per match, because the
+    app server and the database may be far apart (every round trip costs time).
+    """
     comp = payload.get("competition") or {}
     area = (payload.get("area") or {}) or (comp.get("area") or {})
-    league = None
-    saved = evaluated = 0
-    for m in payload.get("matches", []):
-        home, away = m.get("homeTeam") or {}, m.get("awayTeam") or {}
-        if not home.get("id") or not away.get("id"):
-            continue  # knockout fixtures with teams not decided yet
-        c = m.get("competition") or comp
-        if league is None or league.external_id != c.get("id"):
-            league, _ = League.objects.update_or_create(
-                code=c.get("code"),
-                defaults={
-                    "external_id": c.get("id"),
-                    "name": c.get("name", c.get("code")),
-                    "emblem_url": c.get("emblem") or "",
-                    "country": (m.get("area") or area).get("name", ""),
-                    "order": LEAGUE_ORDER.get(c.get("code"), 50),
-                },
-            )
-        full = (m.get("score") or {}).get("fullTime") or {}
-        status = STATUS_MAP.get(m.get("status"), Match.SCHEDULED)
-        match, _ = Match.objects.update_or_create(
-            external_id=m["id"],
-            defaults={
-                "league": league,
-                "home_team": _team(home),
-                "away_team": _team(away),
-                "kickoff": parse_datetime(m["utcDate"]),
-                "venue": m.get("venue") or "",
-                "matchday": m.get("matchday"),
-                "status": status,
-                "home_score": full.get("home"),
-                "away_score": full.get("away"),
-            },
-        )
-        saved += 1
-        if status == Match.FINISHED and match.has_result and not match.evaluated:
-            match.evaluate()
-            evaluated += 1
-    return saved, evaluated
+    rows = [m for m in payload.get("matches", [])
+            if (m.get("homeTeam") or {}).get("id") and (m.get("awayTeam") or {}).get("id")]
+    if not rows:
+        return 0, 0
+
+    # League (one per payload)
+    c = rows[0].get("competition") or comp
+    league, _ = League.objects.update_or_create(
+        code=c.get("code") or comp.get("code"),
+        defaults={
+            "external_id": c.get("id"),
+            "name": (c.get("name") or c.get("code"))[:80],
+            "emblem_url": (c.get("emblem") or "")[:200],
+            "country": ((rows[0].get("area") or area).get("name") or "")[:60],
+            "order": LEAGUE_ORDER.get(c.get("code"), 50),
+        },
+    )
+
+    # Teams: create missing, update changed
+    team_data = {}
+    for m in rows:
+        for t in (m["homeTeam"], m["awayTeam"]):
+            team_data[t["id"]] = _team_fields(t)
+    teams = {t.external_id: t for t in Team.objects.filter(external_id__in=team_data)}
+    new_teams = [Team(external_id=ext, **f) for ext, f in team_data.items() if ext not in teams]
+    if new_teams:
+        Team.objects.bulk_create(new_teams)
+        teams.update({t.external_id: t for t in Team.objects.filter(external_id__in=[t.external_id for t in new_teams])})
+    changed_teams = []
+    for ext, f in team_data.items():
+        t = teams[ext]
+        if any(getattr(t, k) != v for k, v in f.items()):
+            for k, v in f.items():
+                setattr(t, k, v)
+            changed_teams.append(t)
+    if changed_teams:
+        Team.objects.bulk_update(changed_teams, list(_team_fields({}).keys()))
+
+    # Matches: create missing, update changed
+    existing = {m.external_id: m for m in Match.objects.filter(external_id__in=[r["id"] for r in rows])}
+    to_create, to_update = [], []
+    for r in rows:
+        full = (r.get("score") or {}).get("fullTime") or {}
+        values = {
+            "league": league,
+            "home_team": teams[r["homeTeam"]["id"]],
+            "away_team": teams[r["awayTeam"]["id"]],
+            "kickoff": parse_datetime(r["utcDate"]),
+            "venue": (r.get("venue") or "")[:100],
+            "matchday": r.get("matchday"),
+            "status": STATUS_MAP.get(r.get("status"), Match.SCHEDULED),
+            "home_score": full.get("home"),
+            "away_score": full.get("away"),
+        }
+        match = existing.get(r["id"])
+        if match is None:
+            to_create.append(Match(external_id=r["id"], **values))
+        elif any(getattr(match, k) != v for k, v in values.items()):
+            for k, v in values.items():
+                setattr(match, k, v)
+            to_update.append(match)
+    if to_create:
+        Match.objects.bulk_create(to_create)
+    if to_update:
+        Match.objects.bulk_update(to_update, MATCH_FIELDS)
+
+    evaluated = 0
+    for match in Match.objects.filter(external_id__in=[r["id"] for r in rows], status=Match.FINISHED,
+                                      evaluated=False, home_score__isnull=False, away_score__isnull=False):
+        match.evaluate()
+        evaluated += 1
+    return len(rows), evaluated
 
 
 def sync(days_back=3, days_ahead=14, competitions=None):
@@ -125,9 +163,9 @@ def sync(days_back=3, days_ahead=14, competitions=None):
             saved, ev = import_payload(fetch_competition_matches(code, date_from, date_to))
             total_saved += saved
             total_eval += ev
-        except (FootballDataError, requests.RequestException, KeyError, ValueError) as exc:
+        except Exception as exc:  # noqa: BLE001 - record it and continue with the next league
             log.warning("football-data sync failed for %s: %s", code, exc)
-            errors.append(str(exc))
+            errors.append(f"{code}: {exc}")
     # Safety net: evaluate finished matches entered by hand in the admin.
     for match in Match.objects.filter(status=Match.FINISHED, evaluated=False):
         if match.has_result:
@@ -142,14 +180,28 @@ def sync(days_back=3, days_ahead=14, competitions=None):
 
 
 def sync_if_stale():
-    """Called from the match list; refreshes data at most every FOOTBALL_SYNC_MINUTES."""
+    """Called from the match list; refreshes data at most every FOOTBALL_SYNC_MINUTES.
+
+    Runs in a background thread so the page never waits for the external API.
+    """
     if not (settings.FOOTBALL_SYNC_ON_REQUEST and settings.FOOTBALL_DATA_TOKEN):
-        return
+        return False
     state, _ = SyncState.objects.get_or_create(key="football-data")
     limit = timezone.now() - timedelta(minutes=settings.FOOTBALL_SYNC_MINUTES)
     # Claim the slot first so parallel requests don't all hit the API.
     stale = Q(last_run__isnull=True) | Q(last_run__lt=limit)
     claimed = SyncState.objects.filter(pk=state.pk).filter(stale).update(last_run=timezone.now())
     if claimed:
-        sync()
+        threading.Thread(target=_background_sync, name="football-data-sync", daemon=True).start()
+    return bool(claimed)
 
+
+def _background_sync():
+    try:
+        saved, evaluated, errors = sync()
+        log.info("football-data sync: %s matches saved, %s evaluated, %s errors", saved, evaluated, len(errors))
+    except Exception as exc:  # noqa: BLE001
+        log.exception("football-data sync crashed")
+        SyncState.objects.filter(key="football-data").update(last_error=f"crashed: {exc}")
+    finally:
+        connection.close()  # this thread's own database connection
