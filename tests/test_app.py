@@ -183,13 +183,25 @@ class FavouritesTests(TestCase):
         Match.objects.create(league=self.pd, home_team=t["Barcelona"], away_team=t["Sevilla"], kickoff=soon)
         Match.objects.create(league=self.sa, home_team=t["Inter"], away_team=t["Milan"], kickoff=soon)
 
-    def test_profile_saves_many_leagues_and_teams(self):
-        r = self.client.post(reverse("profile"), {
-            "nickname": "F", "location": "", "favorite_leagues": [self.pd.pk, self.sa.pk],
-            "favorite_teams": [self.teams["Inter"].pk, self.teams["Chelsea"].pk]})
-        self.assertRedirects(r, reverse("profile"))
-        self.assertEqual(set(self.user.favorite_leagues.all()), {self.pd, self.sa})
-        self.assertEqual(self.user.favorite_teams.count(), 2)
+    def test_star_toggles_team_and_shows_on_detail(self):
+        url = reverse("matches:favorite_team", args=[self.teams["Chelsea"].pk])
+        r = self.client.post(url, headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.json()["favorite"], True)
+        self.assertTrue(self.user.favorite_teams.filter(name="Chelsea").exists())
+        m = Match.objects.get(home_team__name="Arsenal")
+        r = self.client.get(reverse("matches:detail", args=[m.pk]))
+        self.assertTrue(r.context["match"].away_fav)
+        self.assertContains(r, "Remove Chelsea from favourites")
+        r = self.client.post(url, headers={"X-Requested-With": "fetch"})
+        self.assertEqual(r.json()["favorite"], False)
+        self.assertFalse(self.user.favorite_teams.exists())
+
+    def test_profile_no_longer_edits_favourites(self):
+        self.user.favorite_leagues.set([self.pd])
+        self.client.post(reverse("profile"), {"nickname": "F2", "location": ""})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.nickname, "F2")
+        self.assertEqual(list(self.user.favorite_leagues.all()), [self.pd])
 
     def test_match_list_order_favorites_first(self):
         self.user.favorite_leagues.set([self.sa, self.pd])
@@ -198,11 +210,6 @@ class FavouritesTests(TestCase):
         self.assertEqual([m.home_team.name for m in r.context["favorites"]], ["Arsenal"])
         # favourite leagues alphabetically (La Liga, Serie A), then the rest
         self.assertEqual([l.name for l, _ in r.context["groups"]], ["La Liga", "Serie A", "Premier League"])
-
-    def test_team_search_needs_three_chars(self):
-        self.assertEqual(self.client.get(reverse("team_search"), {"q": "ar"}).json()["results"], [])
-        names = [t["name"] for t in self.client.get(reverse("team_search"), {"q": "ars"}).json()["results"]]
-        self.assertEqual(names, ["Arsenal"])
 
     def test_star_toggles_league(self):
         url = reverse("matches:favorite_league", args=["PL"])

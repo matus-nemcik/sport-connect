@@ -420,3 +420,32 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible, 
 .switch-row input { width: 20px; height: 20px; accent-color: var(--primary); }
 .active-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
 .check-chip input[type=radio]:checked + span svg { color: #e7a10b; }
+
+/* ---------- favourite stars (outline -> yellow) ---------- */
+.fav-form { display: inline-flex; margin: 0; }
+.star-btn { position: relative; z-index: 2; color: #a3a8b3; }
+.star-btn .star-on { display: none; }
+.star-btn[aria-pressed="true"] { color: #e7a10b; }
+.star-btn[aria-pressed="true"] .star-on { display: grid; }
+.star-btn[aria-pressed="true"] .star-off { display: none; }
+.star-btn span { place-items: center; }
+.star-btn .star-off { display: grid; }
+.star-btn:hover { color: #e7a10b; background: #fff7e0; }
+.star-btn.sm { padding: 4px; margin: -4px 0; }
+.star-btn.sm svg { width: 15px; height: 15px; }
+.team .fav-form { flex: none; }
+
+/* match card: whole card is a link, stars stay clickable on top of it */
+.match-card .card { position: relative; }
+.card-link { position: absolute; inset: 0; z-index: 1; border-radius: var(--radius); }
+.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.match-card .team .name { pointer-events: none; }
+
+/* detail hero */
+.hero-crest { position: relative; display: flex; align-items: center; justify-content: center; }
+.hero-crest .fav-form { position: absolute; right: -30px; top: -4px; }
+.hero-crest .star-btn svg { width: 20px; height: 20px; }
+.hero-meta { display: flex; justify-content: center; align-items: center; gap: 4px; flex-wrap: wrap; }
+.hero-league { display: inline-flex; align-items: center; gap: 2px; }
+.help svg { width: 13px; height: 13px; vertical-align: -2px; }
+@media (max-width: 420px) { .wide-only { display: none; } }

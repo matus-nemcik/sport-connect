@@ -151,3 +151,9 @@ COURSE_NAME = "Web Design Technology and Methodology 2026"
 COURSE_URL = os.environ.get("COURSE_URL", "")  # optional link to the course page
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")  # optional; without it the footer links to GitHub issues
 TEAM = ["Peter Duška", "Radoslav Dujava", "Matúš Nemčík"]
+
+# Never call the external API from automated tests.
+import sys  # noqa: E402
+
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    FOOTBALL_SYNC_ON_REQUEST = False

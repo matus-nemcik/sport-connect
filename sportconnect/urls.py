@@ -14,7 +14,6 @@ urlpatterns = [
     path("profile/", accounts_views.profile, name="profile"),
     path("profile/delete/", accounts_views.delete_account, name="delete_account"),
     path("privacy/", TemplateView.as_view(template_name="privacy.html"), name="privacy"),
-    path("teams/search/", accounts_views.team_search, name="team_search"),
     path("ranking/", community_views.ranking_view, name="ranking"),
     path("matches/", include("matches.urls")),
     path("groups/", include("communities.urls")),

@@ -21,38 +21,11 @@
   {% include "partials/field.html" with field=form.nickname %}
   {% include "partials/field.html" with field=form.location %}
 
-  <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
-    <legend class="label">Favourite leagues</legend>
-    <div class="check-chips">
-      {% for choice in form.favorite_leagues %}
-      <label class="check-chip">{{ choice.tag }}<span>{% icon "star" True %}{{ choice.choice_label }}</span></label>
-      {% endfor %}
-    </div>
-    <div class="help">Tick as many as you like. Their matches are listed first.</div>
-  </fieldset>
-
-  <div class="field" data-team-picker data-url="{% url 'team_search' %}">
-    <label for="team-search">Favourite teams</label>
-    <div class="picked" data-picked>
-      {% for t in chosen_teams %}
-      <span class="picked-team" data-id="{{ t.pk }}">{% crest t %}{{ t.name }}
-        <input type="hidden" name="favorite_teams" value="{{ t.pk }}">
-        <button type="button" class="picked-remove" aria-label="Remove {{ t.name }}">×</button></span>
-      {% endfor %}
-    </div>
-    <div class="combo">
-      <input type="search" id="team-search" placeholder="Type at least 3 characters" autocomplete="off"
-             role="combobox" aria-expanded="false" aria-controls="team-results" aria-autocomplete="list">
-      <ul class="combo-list" id="team-results" role="listbox" hidden></ul>
-    </div>
-    <div class="help">Add any number of teams. Their matches appear in Favorites at the top of Matches.</div>
-  </div>
-
   <div class="row"><button class="btn" type="submit">Save profile</button><a class="btn secondary" href="{% url 'profile' %}">Cancel</a></div>
 </form>
 {% else %}
 <section class="section">
-  <div class="section-head"><h2>Favorites</h2><a class="small" href="?edit=1">Change</a></div>
+  <div class="section-head"><h2>Favorites</h2></div>
   <div class="card">
     <div class="label">Leagues</div>
     <div class="row" style="flex-wrap:wrap;gap:6px">
@@ -62,6 +35,7 @@
     <div class="row" style="flex-wrap:wrap;gap:6px">
       {% for t in fav_teams %}<span class="tag primary">{% crest t %}{{ t.name }}</span>{% empty %}<span class="small muted">None yet</span>{% endfor %}
     </div>
+    <p class="help" style="margin:12px 0 0">Tap the {% icon "star" %} next to a club or league in <a href="{% url 'matches:list' %}">Matches</a> or in a match detail to add or remove a favourite.</p>
   </div>
 </section>
 {% endif %}

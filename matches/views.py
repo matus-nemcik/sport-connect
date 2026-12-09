@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from communities.models import Community
 
 from .football_data import sync_if_stale
-from .models import BetComment, League, Match, Prediction, Reaction
+from .models import BetComment, League, Match, Prediction, Reaction, Team
 
 
 class PredictionForm(forms.Form):
@@ -112,6 +112,10 @@ def match_detail(request, pk):
     match = get_object_or_404(Match.objects.select_related("league", "home_team", "away_team"), pk=pk)
     user = request.user
     my_tip = Prediction.objects.filter(user=user, match=match).first()
+    fav_names = {n.lower() for n in user.favorite_teams.values_list("name", flat=True)}
+    match.home_fav = match.home_team.name.lower() in fav_names
+    match.away_fav = match.away_team.name.lower() in fav_names
+    match.league_fav = user.favorite_leagues.filter(pk=match.league_id).exists()
     editing = match.is_open and (my_tip is None or request.GET.get("edit") == "1")
 
     if request.method == "POST":
@@ -256,13 +260,33 @@ def my_bets(request):
     })
 
 
+def _favourite_response(request, is_fav, label):
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JsonResponse({"favorite": is_fav,
+                             "message": f"{label} {'added to' if is_fav else 'removed from'} favourites"})
+    return redirect(request.POST.get("next") or "matches:list")
+
+
 @login_required
 @require_POST
 def toggle_favorite_league(request, code):
     league = get_object_or_404(League, code=code)
     favs = request.user.favorite_leagues
-    if favs.filter(pk=league.pk).exists():
-        favs.remove(league)
+    is_fav = not favs.filter(pk=league.pk).exists()
+    (favs.add if is_fav else favs.remove)(league)
+    return _favourite_response(request, is_fav, league.name)
+
+
+@login_required
+@require_POST
+def toggle_favorite_team(request, pk):
+    team = get_object_or_404(Team, pk=pk)
+    favs = request.user.favorite_teams
+    same_club = favs.filter(name__iexact=team.name)  # the club may exist twice (demo vs. API data)
+    if same_club.exists():
+        favs.remove(*same_club)
+        is_fav = False
     else:
-        favs.add(league)
-    return redirect(request.POST.get("next") or "matches:list")
+        favs.add(team)
+        is_fav = True
+    return _favourite_response(request, is_fav, team.name)

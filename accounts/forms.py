@@ -1,8 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
-from matches.models import League, Team
-
 from .models import User
 
 
@@ -28,16 +26,6 @@ class RegisterForm(UserCreationForm):
 
 
 class ProfileForm(forms.ModelForm):
-    favorite_leagues = forms.ModelMultipleChoiceField(
-        queryset=League.objects.all(), required=False, widget=forms.CheckboxSelectMultiple,
-        label="Favourite leagues",
-    )
-    # Filled by the type-to-search picker in profile.html (one hidden input per chosen team).
-    favorite_teams = forms.ModelMultipleChoiceField(
-        queryset=Team.objects.all(), required=False, widget=forms.MultipleHiddenInput,
-        label="Favourite teams",
-    )
-
     class Meta:
         model = User
-        fields = ("nickname", "location", "favorite_leagues", "favorite_teams")
+        fields = ("nickname", "location")

@@ -1,0 +1,9 @@
+{% load ui %}<form method="post" class="fav-form" data-fav
+  action="{% if kind == 'team' %}{% url 'matches:favorite_team' obj.pk %}{% else %}{% url 'matches:favorite_league' obj.code %}{% endif %}">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next }}">
+  <button type="submit" class="star-btn {{ size }}" data-fav-key="{{ kind }}-{% if kind == 'team' %}{{ obj.name|lower }}{% else %}{{ obj.pk }}{% endif %}"
+    aria-pressed="{% if is_fav %}true{% else %}false{% endif %}"
+    title="{% if is_fav %}Remove {{ label }} from favourites{% else %}Add {{ label }} to favourites{% endif %}">
+    <span class="star-off">{% icon "star" %}</span><span class="star-on">{% icon "star" True %}</span>
+    <span class="sr-only">Favourite {{ label }}</span></button>
+</form>

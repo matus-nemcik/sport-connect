@@ -4,15 +4,15 @@
 {% block content %}
 <a class="back" href="{% url 'matches:list' %}{% if not match.is_open %}?tab=closed{% endif %}">{% icon "back" %}Matches</a>
 <div class="match-hero">
-  <div class="hero-team">{% crest match.home_team "xl" %}<span>{{ match.home_team.name }}</span></div>
+  <div class="hero-team"><div class="hero-crest">{% crest match.home_team "xl" %}{% fav_star "team" match.home_team match.home_fav %}</div><span>{{ match.home_team.name }}</span></div>
   <div class="hero-mid">
     {% if match.has_result %}<b class="hero-score">{{ match.home_score }} : {{ match.away_score }}</b>
     {% else %}<b class="hero-time">{{ match.kickoff|time:"H:i" }}</b>{% endif %}
     <span>{% if match.status == "LIVE" %}<span class="tag danger">Live</span>{% else %}{{ match.kickoff|date:"D j.n." }}{% endif %}</span>
   </div>
-  <div class="hero-team">{% crest match.away_team "xl" %}<span>{{ match.away_team.name }}</span></div>
+  <div class="hero-team"><div class="hero-crest">{% crest match.away_team "xl" %}{% fav_star "team" match.away_team match.away_fav %}</div><span>{{ match.away_team.name }}</span></div>
 </div>
-<div class="hero-meta small muted">{{ match.league }}{% if match.venue_display %} · {{ match.venue_display }}{% endif %}</div>
+<div class="hero-meta small muted"><span class="hero-league">{{ match.league }}{% fav_star "league" match.league match.league_fav "sm" %}</span>{% if match.venue_display %}<span>· {{ match.venue_display }}</span>{% endif %}</div>
 
 <section class="section">
   <div class="card" id="your-prediction">

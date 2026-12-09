@@ -94,82 +94,6 @@
   });
 })();
 
-// Favourite teams picker: type at least 3 characters, pick from the list, remove with ×.
-(function () {
-  var picker = document.querySelector("[data-team-picker]");
-  if (!picker) return;
-  var input = picker.querySelector("input[type=search]");
-  var list = picker.querySelector(".combo-list");
-  var picked = picker.querySelector("[data-picked]");
-  var active = -1, items = [], timer, lastQ = "";
-
-  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
-  function crest(t) {
-    return t.crest ? '<img class="crest" src="' + esc(t.crest) + '" alt="">' : '<span class="crest tla">' + esc(t.tla) + "</span>";
-  }
-  function pickedIds() {
-    return Array.prototype.map.call(picked.querySelectorAll("[data-id]"), function (el) { return el.dataset.id; });
-  }
-  function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); active = -1; }
-  function show(html) { list.innerHTML = html; list.hidden = false; input.setAttribute("aria-expanded", "true"); }
-  function highlight(i) {
-    var lis = list.querySelectorAll("li[data-i]");
-    lis.forEach(function (li, j) { li.setAttribute("aria-selected", j === i ? "true" : "false"); });
-    active = i;
-    if (lis[i]) lis[i].scrollIntoView({ block: "nearest" });
-  }
-  function add(t) {
-    if (pickedIds().indexOf(String(t.id)) === -1) {
-      var span = document.createElement("span");
-      span.className = "picked-team"; span.dataset.id = t.id;
-      span.innerHTML = crest(t) + esc(t.name) + '<input type="hidden" name="favorite_teams" value="' + t.id + '">' +
-        '<button type="button" class="picked-remove" aria-label="Remove ' + esc(t.name) + '">×</button>';
-      picked.appendChild(span);
-    }
-    input.value = ""; lastQ = ""; close(); input.focus();
-  }
-  function search() {
-    var q = input.value.trim();
-    if (q === lastQ) return;
-    lastQ = q;
-    if (q.length < 3) { if (q.length) show('<li class="note">Type at least 3 characters</li>'); else close(); return; }
-    fetch(picker.dataset.url + "?q=" + encodeURIComponent(q), { credentials: "same-origin" })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (input.value.trim() !== q) return;
-        var ids = pickedIds();
-        items = data.results.filter(function (t) { return ids.indexOf(String(t.id)) === -1; });
-        if (!items.length) { show('<li class="note">No team found for “' + esc(q) + '”</li>'); return; }
-        show(items.map(function (t, i) {
-          return '<li role="option" data-i="' + i + '" aria-selected="false">' + crest(t) + esc(t.name) + "</li>";
-        }).join(""));
-        highlight(0);
-      })
-      .catch(function () { show('<li class="note">Search failed, try again.</li>'); });
-  }
-
-  input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(search, 200); });
-  input.addEventListener("keydown", function (e) {
-    if (list.hidden) return;
-    var n = items.length;
-    if (e.key === "ArrowDown" && n) { e.preventDefault(); highlight((active + 1) % n); }
-    else if (e.key === "ArrowUp" && n) { e.preventDefault(); highlight((active - 1 + n) % n); }
-    else if (e.key === "Enter") { e.preventDefault(); if (items[active]) add(items[active]); }
-    else if (e.key === "Escape") { close(); }
-  });
-  // Enter in the search box must never submit the whole profile form.
-  input.form.addEventListener("submit", function (e) { if (document.activeElement === input && input.value) e.preventDefault(); });
-  list.addEventListener("mousedown", function (e) {
-    var li = e.target.closest("li[data-i]");
-    if (li) { e.preventDefault(); add(items[+li.dataset.i]); }
-  });
-  input.addEventListener("blur", function () { setTimeout(close, 100); });
-  picked.addEventListener("click", function (e) {
-    var b = e.target.closest(".picked-remove");
-    if (b) b.closest(".picked-team").remove();
-  });
-})();
-
 // Comments under tips: open/close the thread and post comments without reloading the page.
 (function () {
   function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
@@ -272,4 +196,34 @@
   if (!f) return;
   document.addEventListener("click", function (e) { if (f.open && !f.contains(e.target)) f.open = false; });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") f.open = false; });
+})();
+
+// Favourite stars (teams and leagues): toggle without reloading, update every star of the same club/league.
+(function () {
+  function toast(text) {
+    var box = document.querySelector(".toasts");
+    if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("role", "status"); document.body.appendChild(box); }
+    var t = document.createElement("div"); t.className = "toast info"; t.textContent = text;
+    box.innerHTML = ""; box.appendChild(t);
+  }
+  document.querySelectorAll("form[data-fav]").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      if (!window.fetch) return;
+      e.preventDefault();
+      var btn = form.querySelector(".star-btn");
+      btn.disabled = true;
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (res) {
+          document.querySelectorAll('.star-btn[data-fav-key="' + btn.dataset.favKey + '"]').forEach(function (b) {
+            b.setAttribute("aria-pressed", res.favorite ? "true" : "false");
+            b.title = b.title.replace(/^(Add|Remove) /, res.favorite ? "Remove " : "Add ").replace(/ (to|from) favourites$/, res.favorite ? " from favourites" : " to favourites");
+            b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+          });
+          toast(res.message);
+        })
+        .catch(function () { form.submit(); })
+        .finally(function () { btn.disabled = false; });
+    });
+  });
 })();

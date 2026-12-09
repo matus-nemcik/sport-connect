@@ -50,6 +50,16 @@ def crest(team, size=""):
     return {"team": team, "size": size}
 
 
+@register.inclusion_tag("partials/fav_star.html", takes_context=True)
+def fav_star(context, kind, obj, is_fav, size=""):
+    """Outline star; filled yellow when the team/league is a favourite. Click toggles it."""
+    label = obj.name
+    return {
+        "kind": kind, "obj": obj, "is_fav": bool(is_fav), "size": size, "label": label,
+        "next": context["request"].get_full_path(), "csrf_token": context.get("csrf_token"),
+    }
+
+
 @register.filter
 def names(users):
     return ", ".join(u.nickname for u in users)
