@@ -5,6 +5,7 @@ competition listed in settings.FOOTBALL_COMPETITIONS.
 """
 import logging
 import threading
+import time
 from datetime import timedelta
 
 import requests
@@ -155,20 +156,53 @@ def import_payload(payload):
     return len(rows), evaluated
 
 
-def sync(days_back=3, days_ahead=14, competitions=None):
-    """Fetch recent results and upcoming fixtures for all configured competitions."""
+CATCH_UP_DAYS = 60     # look this far back for matches that never got their result
+API_PAUSE_SECONDS = 6.5  # free tier: 10 requests per minute
+
+
+def _stale_ranges(codes, before):
+    """Per competition: (first, last) date of past matches still without a final result.
+
+    Happens when the app was not opened (no sync) during the days after a match,
+    so the result fell out of the normal "last 3 days" window.
+    """
+    now = timezone.now()
+    stale = (Match.objects.filter(league__code__in=codes, external_id__isnull=False,
+                                  kickoff__lt=now - timedelta(hours=3),
+                                  kickoff__gte=now - timedelta(days=CATCH_UP_DAYS))
+             .exclude(status__in=[Match.FINISHED, Match.CANCELLED]))
+    ranges = {}
+    for code, kickoff in stale.values_list("league__code", "kickoff"):
+        day = timezone.localtime(kickoff).date()
+        if day >= before:
+            continue  # covered by the normal window
+        first, last = ranges.get(code, (day, day))
+        ranges[code] = (min(first, day), max(last, day))
+    return ranges
+
+
+def sync(days_back=3, days_ahead=14, competitions=None, pause=API_PAUSE_SECONDS):
+    """Fetch recent results and upcoming fixtures for all configured competitions,
+    plus older results that are still missing (catch-up)."""
     today = timezone.localdate()
     date_from, date_to = today - timedelta(days=days_back), today + timedelta(days=days_ahead)
+    codes = list(competitions or settings.FOOTBALL_COMPETITIONS)
+    requests_plan = [(code, date_from, date_to) for code in codes]
+    for code, (first, last) in _stale_ranges(codes, date_from).items():
+        requests_plan.append((code, first, min(last + timedelta(days=1), date_from)))
+
     total_saved = total_eval = 0
     errors = []
-    for code in competitions or settings.FOOTBALL_COMPETITIONS:
+    for i, (code, start, end) in enumerate(requests_plan):
+        if i and pause:
+            time.sleep(pause)  # stay under the API rate limit
         try:
-            saved, ev = import_payload(fetch_competition_matches(code, date_from, date_to))
+            saved, ev = import_payload(fetch_competition_matches(code, start, end))
             total_saved += saved
             total_eval += ev
         except Exception as exc:  # noqa: BLE001 - record it and continue with the next league
-            log.warning("football-data sync failed for %s: %s", code, exc)
-            errors.append(f"{code}: {exc}")
+            log.warning("football-data sync failed for %s (%s..%s): %s", code, start, end, exc)
+            errors.append(f"{code} {start}..{end}: {exc}")
     # Safety net: evaluate finished matches entered by hand in the admin.
     for match in Match.objects.filter(status=Match.FINISHED, evaluated=False):
         if match.has_result:

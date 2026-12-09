@@ -380,3 +380,32 @@ class BetListsTests(TestCase):
         [m] = r.context["bet_upcoming"]
         self.assertEqual([p.user.nickname for p in m.group_tips], ["B1", "B2"])
         self.assertNotContains(r, "<select")
+
+
+class CatchUpTests(TestCase):
+    def test_old_unfinished_match_is_fetched_again(self):
+        from unittest import mock
+        from matches import football_data
+        league = League.objects.create(code="CL", name="UEFA Champions League")
+        home, away = Team.objects.create(name="A", external_id=1), Team.objects.create(name="B", external_id=2)
+        old = Match.objects.create(league=league, home_team=home, away_team=away, external_id=77,
+                                   kickoff=timezone.now() - timedelta(days=14))
+        user = User.objects.create_user("c@x.sk", "pw", nickname="C")
+        Prediction.objects.create(user=user, match=old, home_score=2, away_score=0)
+        calls = []
+
+        def fake_fetch(code, start, end, **kw):
+            calls.append((code, start, end))
+            matches = []
+            if start <= timezone.localtime(old.kickoff).date() <= end:
+                matches = [{"id": 77, "utcDate": old.kickoff.isoformat().replace("+00:00", "Z"), "status": "FINISHED",
+                            "homeTeam": {"id": 1, "name": "A"}, "awayTeam": {"id": 2, "name": "B"},
+                            "score": {"fullTime": {"home": 2, "away": 0}}}]
+            return {"competition": {"id": 2001, "code": "CL", "name": "UEFA Champions League"}, "matches": matches}
+
+        with mock.patch.object(football_data, "fetch_competition_matches", fake_fetch):
+            football_data.sync(competitions=["CL"], pause=0)
+        self.assertEqual(len(calls), 2)  # normal window + catch-up for the old match
+        old.refresh_from_db()
+        self.assertEqual(old.status, Match.FINISHED)
+        self.assertEqual(user.stats()["points"], 3)
