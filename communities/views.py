@@ -113,12 +113,12 @@ def community_create(request):
         if results:
             msg += f", {len([r for r in results if r != 'self'])} friend(s) invited"
         messages.success(request, msg)
-        return redirect("communities:detail", pk=community.pk)
+        return redirect("communities:members", pk=community.pk)
     return render(request, "communities/create.html", {"form": form, "nav": "groups"})
 
 
 @login_required
-def community_detail(request, pk, tab="members"):
+def community_detail(request, pk, tab="rankings"):
     community, is_member = _get_member_community(request, pk)
     ctx = {"community": community, "is_member": is_member, "is_owner": community.is_owner(request.user),
            "tab": tab, "nav": "groups"}
@@ -241,8 +241,8 @@ def invite_member(request, pk):
         (messages.success if status in ("added", "invited") else messages.info)(request, text)
     else:
         messages.error(request, "Enter a valid email address.")
-        return redirect(reverse("communities:detail", args=[pk]) + "?invite=1")
-    return redirect("communities:detail", pk=pk)
+        return redirect(reverse("communities:members", args=[pk]) + "?invite=1")
+    return redirect("communities:members", pk=pk)
 
 
 @login_required
@@ -255,7 +255,7 @@ def remove_member(request, pk, user_id):
     name = m.user.nickname
     m.delete()
     messages.success(request, f"{name} removed from the community")
-    return redirect("communities:detail", pk=pk)
+    return redirect("communities:members", pk=pk)
 
 
 @login_required
@@ -266,7 +266,7 @@ def cancel_invitation(request, pk, inv_id):
         raise Http404
     Invitation.objects.filter(community=community, pk=inv_id).delete()
     messages.success(request, "Invitation cancelled")
-    return redirect("communities:detail", pk=pk)
+    return redirect("communities:members", pk=pk)
 
 
 @login_required

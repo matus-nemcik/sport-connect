@@ -22,10 +22,10 @@
 </div>
 
 <nav class="tabs" aria-label="Community sections">
-  <a href="{% url 'communities:detail' community.pk %}" {% if tab == 'members' %}aria-current="page"{% endif %}>Members</a>
   <a href="{% url 'communities:rankings' community.pk %}" {% if tab == 'rankings' %}aria-current="page"{% endif %}>Rankings</a>
   <a href="{% url 'communities:bets' community.pk %}" {% if tab == 'bets' %}aria-current="page"{% endif %}>Bets</a>
   <a href="{% url 'communities:visits' community.pk %}" {% if tab == 'visits' %}aria-current="page"{% endif %}>Visits</a>
+  <a href="{% url 'communities:members' community.pk %}" {% if tab == 'members' %}aria-current="page"{% endif %}>Members</a>
 </nav>
 
 {% if tab == 'members' %}

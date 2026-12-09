@@ -97,7 +97,7 @@ class CommunityTests(TestCase):
         r = self.client.post(reverse("communities:create"), {
             "name": "Futbaloví experti", "privacy": "private", "invite_emails": "pavol@x.sk, new@x.sk"})
         c = Community.objects.get(name="Futbaloví experti")
-        self.assertRedirects(r, reverse("communities:detail", args=[c.pk]))
+        self.assertRedirects(r, reverse("communities:members", args=[c.pk]))
         self.assertTrue(c.is_private)
         self.assertTrue(c.has_member(self.pavol))
         self.assertTrue(Invitation.objects.filter(community=c, email="new@x.sk").exists())
@@ -332,3 +332,17 @@ class BulkImportTests(TestCase):
         self.assertEqual((saved, evaluated), (3, 3))
         self.assertEqual(user.stats()["points"], 3)
         self.assertEqual(Team.objects.count(), 6)
+
+
+class CommunityTabsTests(TestCase):
+    def test_group_opens_on_rankings_and_members_is_last(self):
+        u = User.objects.create_user("t@x.sk", "pw", nickname="T")
+        c = Community.objects.create(name="Tabs", owner=u)
+        Membership.objects.create(community=c, user=u)
+        self.client.force_login(u)
+        r = self.client.get(reverse("communities:detail", args=[c.pk]))
+        self.assertEqual(r.context["tab"], "rankings")
+        html = r.content.decode()
+        order = [html.index(f">{t}</a>") for t in ("Rankings", "Bets", "Visits", "Members")]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(self.client.get(reverse("communities:members", args=[c.pk])).context["tab"], "members")
