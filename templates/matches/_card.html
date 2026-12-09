@@ -1,5 +1,5 @@
 {% load ui %}
-<div class="match-card">
+<div class="match-card" data-match="{{ m.pk }}" data-kickoff="{{ m.kickoff|date:'U' }}" data-teams="team-{{ m.home_team.name|lower }}|team-{{ m.away_team.name|lower }}">
   <div class="card">
     <a class="card-link" href="{% url 'matches:detail' m.pk %}" aria-label="{{ m.home_team }} vs {{ m.away_team }}, {{ m.kickoff|date:'D j.n.' }} {{ m.kickoff|time:'H:i' }}"></a>
     <div class="when">{% if m.status == "LIVE" %}<span class="tag danger">Live</span>{% else %}{{ m.kickoff|date:"D j.n." }}<b>{{ m.kickoff|time:"H:i" }}</b>{% endif %}</div>

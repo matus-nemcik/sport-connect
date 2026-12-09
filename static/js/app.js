@@ -198,7 +198,8 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") f.open = false; });
 })();
 
-// Favourite stars (teams and leagues): toggle without reloading, update every star of the same club/league.
+// Favourite stars (teams and leagues): toggle without reloading, update every star of the same
+// club/league, and rebuild the Favorites section and the league order on the Matches page.
 (function () {
   function toast(text) {
     var box = document.querySelector(".toasts");
@@ -206,24 +207,72 @@
     var t = document.createElement("div"); t.className = "toast info"; t.textContent = text;
     box.innerHTML = ""; box.appendChild(t);
   }
-  document.querySelectorAll("form[data-fav]").forEach(function (form) {
-    form.addEventListener("submit", function (e) {
-      if (!window.fetch) return;
-      e.preventDefault();
-      var btn = form.querySelector(".star-btn");
-      btn.disabled = true;
-      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (res) {
-          document.querySelectorAll('.star-btn[data-fav-key="' + btn.dataset.favKey + '"]').forEach(function (b) {
-            b.setAttribute("aria-pressed", res.favorite ? "true" : "false");
-            b.title = b.title.replace(/^(Add|Remove) /, res.favorite ? "Remove " : "Add ").replace(/ (to|from) favourites$/, res.favorite ? " from favourites" : " to favourites");
-            b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
-          });
-          toast(res.message);
-        })
-        .catch(function () { form.submit(); })
-        .finally(function () { btn.disabled = false; });
+
+  function isFav(key) {
+    return !!document.querySelector('.star-btn[data-fav-key="' + CSS.escape(key) + '"][aria-pressed="true"]');
+  }
+
+  // Favorites = copies of the league cards whose home or away team is starred.
+  function refreshFavorites() {
+    var section = document.querySelector("[data-fav-section]");
+    var list = document.querySelector("[data-league-list]");
+    if (!section || !list) return;
+    var wanted = {};
+    list.querySelectorAll(".match-card").forEach(function (card) {
+      if (card.dataset.teams.split("|").some(isFav)) wanted[card.dataset.match] = card;
     });
+    section.querySelectorAll(".match-card").forEach(function (card) {
+      if (wanted[card.dataset.match]) delete wanted[card.dataset.match];  // already there
+      else card.remove();
+    });
+    Object.keys(wanted).forEach(function (id) {
+      var copy = wanted[id].cloneNode(true);
+      copy.querySelectorAll("button").forEach(function (b) { b.disabled = false; });  // copied mid-request
+      copy.classList.add("pop");
+      section.appendChild(copy);
+    });
+    var desc = section.dataset.order === "desc";
+    Array.prototype.slice.call(section.querySelectorAll(".match-card"))
+      .sort(function (a, b) { return desc ? b.dataset.kickoff - a.dataset.kickoff : a.dataset.kickoff - b.dataset.kickoff; })
+      .forEach(function (card) { section.appendChild(card); });
+    section.hidden = !section.querySelector(".match-card");
+  }
+
+  // Favourite leagues first (alphabetically), then the others in their usual order.
+  function reorderLeagues() {
+    var list = document.querySelector("[data-league-list]");
+    if (!list) return;
+    Array.prototype.slice.call(list.querySelectorAll("[data-league-section]"))
+      .sort(function (a, b) {
+        var fa = isFav(a.dataset.leagueKey) ? 0 : 1, fb = isFav(b.dataset.leagueKey) ? 0 : 1;
+        if (fa !== fb) return fa - fb;
+        if (fa === 0) return a.dataset.leagueName.localeCompare(b.dataset.leagueName);
+        return (a.dataset.leagueOrder - b.dataset.leagueOrder) || a.dataset.leagueName.localeCompare(b.dataset.leagueName);
+      })
+      .forEach(function (sec) { list.appendChild(sec); });
+  }
+
+  // Event delegation: also works for the cards copied into Favorites.
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form[data-fav]");
+    if (!form || !window.fetch) return;
+    e.preventDefault();
+    var btn = form.querySelector(".star-btn");
+    var key = btn.dataset.favKey;
+    btn.disabled = true;
+    fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (res) {
+        btn.disabled = false;
+        document.querySelectorAll('.star-btn[data-fav-key="' + CSS.escape(key) + '"]').forEach(function (b) {
+          b.setAttribute("aria-pressed", res.favorite ? "true" : "false");
+          b.title = b.title.replace(/^(Add|Remove) /, res.favorite ? "Remove " : "Add ").replace(/ (to|from) favourites$/, res.favorite ? " from favourites" : " to favourites");
+          b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+        });
+        if (key.indexOf("team-") === 0) refreshFavorites(); else reorderLeagues();
+        toast(res.message);
+      })
+      .catch(function () { form.submit(); })
+      .finally(function () { btn.disabled = false; });
   });
 })();

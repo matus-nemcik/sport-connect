@@ -62,15 +62,15 @@
   {% endif %}
 </div>
 
-{% if favorites %}
-<section class="fav-section" aria-labelledby="fav-head">
+{# Always rendered (hidden when empty) so stars can fill or hide it without reloading. #}
+<section class="fav-section" aria-labelledby="fav-head" data-fav-section data-order="{% if tab == 'closed' %}desc{% else %}asc{% endif %}" {% if not favorites %}hidden{% endif %}>
   <div class="league-head"><span class="eyebrow" id="fav-head">{% icon "star" True %}Favorites</span></div>
   {% for m in favorites %}{% include "matches/_card.html" %}{% endfor %}
 </section>
-{% endif %}
 
+<div data-league-list>
 {% for league, items in groups %}
-<section>
+<section data-league-section data-league-key="league-{{ league.pk }}" data-league-name="{{ league.name|lower }}" data-league-order="{{ league.order }}">
   <div class="league-head">
     <span class="eyebrow">{% if league.emblem_url %}<img src="{{ league.emblem_url }}" alt="">{% endif %}{{ league.name }}{% if league.country %} <span class="muted" style="font-weight:500">· {{ league.country }}</span>{% endif %}</span>
     {% if league.pk in fav_league_ids %}{% fav_star "league" league True %}{% else %}{% fav_star "league" league False %}{% endif %}
@@ -88,4 +88,5 @@
   {% endif %}
 </div>
 {% endfor %}
+</div>
 {% endblock %}
