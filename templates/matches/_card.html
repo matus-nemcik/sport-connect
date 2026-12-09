@@ -16,9 +16,9 @@
     <div class="match-side">
       {% if m.my_tip %}
         {% if m.my_tip.points is not None %}
-          <span class="tag {% if m.my_tip.points %}success{% endif %}"><span class="wide-only">Tip </span>{{ m.my_tip.score }} · +{{ m.my_tip.points }}</span>
+          <span class="tag pts-{{ m.my_tip.points }}"><span class="wide-only">Tip </span>{{ m.my_tip.score }} · +{{ m.my_tip.points }}</span>
         {% else %}
-          <span class="tag success">{% icon "check" %}<span class="wide-only">Tip </span>{{ m.my_tip.score }}</span>
+          <span class="tag pts-pending">{% icon "check" %}<span class="wide-only">Tip </span>{{ m.my_tip.score }}</span>
         {% endif %}
       {% elif m.is_open and not group_mode %}<span class="tag primary">Tip it</span>{% endif %}
       {% if group_mode %}<span class="small group-count">{{ m.group_tips|length }} tip{{ m.group_tips|length|pluralize }}</span>{% endif %}

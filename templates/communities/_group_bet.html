@@ -9,7 +9,7 @@
         <div class="grow"><strong>{{ p.user.nickname }}</strong>{% if p.user == user %} <span class="tag">You</span>{% endif %}
           {% if p.comment %}<div class="comment">“{{ p.comment }}”</div>{% endif %}</div>
         <div class="bet-score">{{ p.score }}</div>
-        {% if p.points is not None %}<span class="tag {% if p.points == 3 %}success{% elif p.points %}primary{% endif %}">+{{ p.points }}</span>{% endif %}
+        {% if p.points is not None %}<span class="tag pts-{{ p.points }}">+{{ p.points }}</span>{% elif not m.is_open %}<span class="tag pts-pending">waiting</span>{% endif %}
       </div>
       {% endfor %}
     </div>

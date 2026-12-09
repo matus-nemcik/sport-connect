@@ -28,7 +28,7 @@
           <b>{% if match.has_result %}{{ match.home_score }}:{{ match.away_score }}{% else %}–{% endif %}</b></div>
       </div>
       <p class="small muted" style="margin:10px 0 0">
-        {% if my_tip.points is not None %}You earned <strong class="{% if my_tip.points %}tag success{% endif %}">+{{ my_tip.points }} {{ my_tip.points|pluralize:"point,points" }}</strong>.
+        {% if my_tip.points is not None %}You earned <strong class="tag pts-{{ my_tip.points }}">+{{ my_tip.points }} {{ my_tip.points|pluralize:"point,points" }}</strong>.
         {% elif match.status == "FINISHED" %}Points will be added shortly.
         {% else %}Tips are closed because the match has started.{% endif %}
       </p>
