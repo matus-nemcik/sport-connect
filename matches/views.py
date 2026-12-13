@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from communities.models import Community
+from communities.models import Attendance, Community
 
 from .cards import annotate_cards, chip_context, chip_filter
 from .football_data import sync_if_stale
@@ -134,8 +134,8 @@ def match_detail(request, pk):
             return redirect(url)
         editing = True
     else:
-        initial = {"home_score": my_tip.home_score, "away_score": my_tip.away_score,
-                   "comment": my_tip.comment} if my_tip else None
+        initial = ({"home_score": my_tip.home_score, "away_score": my_tip.away_score, "comment": my_tip.comment}
+                   if my_tip else {"home_score": 0, "away_score": 0})  # new tip starts at 0:0
         form = PredictionForm(initial=initial)
 
     # Community bets (members' tips with reactions)
@@ -166,7 +166,26 @@ def match_detail(request, pk):
         "match": match, "my_tip": my_tip, "form": form, "editing": editing,
         "communities": communities, "community": community, "bets": bets, "nav": "matches",
         "open_thread": request.GET.get("thread", ""),
+        "watch_groups": _watch_groups(match, user, communities),
     })
+
+
+def _watch_groups(match, user, communities):
+    """For 'Watching together' in the match detail: who of each of my groups is going."""
+    if match.status == Match.FINISHED or match.kickoff < timezone.now() - timedelta(hours=3):
+        return []
+    groups = [c for c in communities if not c.is_global]
+    answers = (Attendance.objects.filter(match=match, community__in=groups)
+               .select_related("user").order_by("user__nickname"))
+    for g in groups:
+        g.going, g.not_going, g.my_answer = [], [], None
+    by_id = {g.pk: g for g in groups}
+    for a in answers:
+        g = by_id[a.community_id]
+        (g.going if a.going else g.not_going).append(a.user)
+        if a.user_id == user.pk:
+            g.my_answer = a.going
+    return groups
 
 
 def _attach_social(predictions):

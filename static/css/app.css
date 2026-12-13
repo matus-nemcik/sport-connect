@@ -521,3 +521,16 @@ input, select, textarea { font-size: 16px !important; }
 .club-results li { font-size: 15px; }
 .club-results .crest { width: 24px; height: 24px; }
 .club-results .meta { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 500; }
+
+/* ---------- invitation e-mail warning ---------- */
+.email-warning { display: flex; gap: 10px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fff7e0; border: 1px solid #f5d77f; color: #7a4d00; font-size: 13px; }
+.email-warning > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.email-warning strong { display: block; color: #5c3a00; }
+.email-warning .switch-row, .email-warning .link-btn { margin-top: 8px; color: #5c3a00; text-align: left; }
+.email-warning .switch-row input { width: 18px; height: 18px; }
+.fav-eyebrow { display: flex; align-items: center; gap: 6px; }
+.fav-eyebrow svg { width: 14px; height: 14px; color: #e7a10b; }
+a.search-clear { text-decoration: none !important; }
+.group-tips .bet { flex-wrap: wrap; }
+.group-tips .bet .bet-actions { width: 100%; justify-content: flex-end; }
+.group-tips .thread { padding-left: 16px; }

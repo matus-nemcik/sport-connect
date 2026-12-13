@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Community settings{% endblock %}
+{% block title %}Group settings{% endblock %}
 {% block content %}
 <a class="back" href="{% url 'communities:detail' community.pk %}">{% icon "back" %}{{ community.name }}</a>
-<h1 style="margin-bottom:16px">Community settings</h1>
+<h1 style="margin-bottom:16px">Group settings</h1>
 <form method="post" class="card" novalidate>
   {% csrf_token %}
   {% include "partials/field.html" with field=form.name %}
@@ -13,8 +13,8 @@
 </form>
 <form method="post" class="card" style="margin-top:16px" data-confirm="Delete “{{ community.name }}” for all members? This cannot be undone.">
   {% csrf_token %}
-  <h2>Delete community</h2>
-  <p class="small muted">Members keep their tips and points, only the community and its ranking disappear.</p>
-  <button class="btn danger" name="delete" value="1" type="submit">Delete community</button>
+  <h2>Delete group</h2>
+  <p class="small muted">Members keep their tips and points, only the group and its ranking disappear.</p>
+  <button class="btn danger" name="delete" value="1" type="submit">Delete group</button>
 </form>
 {% endblock %}

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from urllib.parse import quote
 
 from django import forms
 from django.contrib import messages
@@ -14,7 +15,8 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from matches.cards import annotate_cards, chip_context, chip_filter
-from matches.models import League, Match, Prediction
+from matches.models import League, Match, Prediction, Reaction
+from matches.views import _attach_social as attach_social
 
 from .models import Attendance, Community, Invitation, Membership
 from .ranking import community_ranking
@@ -28,7 +30,7 @@ class CommunityForm(forms.ModelForm):
     class Meta:
         model = Community
         fields = ("name", "description")
-        labels = {"name": "Community name"}
+        labels = {"name": "Group name"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -78,6 +80,19 @@ def invite(community, email, invited_by):
     return "invited", None
 
 
+def unknown_emails(emails):
+    """E-mails that do not belong to any SportConnect account (often a typo)."""
+    known = {e.lower() for e in User.objects.filter(email__in=[e.lower() for e in emails]).values_list("email", flat=True)}
+    return [e for e in emails if e.lower() not in known]
+
+
+@login_required
+def check_emails(request):
+    """Live check while typing invitations: which e-mails have no account?"""
+    emails = [e.strip().lower() for e in request.GET.get("emails", "").replace(";", ",").replace(" ", ",").split(",") if "@" in e]
+    return JsonResponse({"unknown": unknown_emails(emails[:20])})
+
+
 def _get_member_community(request, pk):
     community = get_object_or_404(Community, pk=pk)
     is_member = community.has_member(request.user)
@@ -103,18 +118,27 @@ def community_list(request):
 @login_required
 def community_create(request):
     form = CreateCommunityForm(request.POST or None)
+    unknown = []
     if request.method == "POST" and form.is_valid():
+        unknown = unknown_emails(form.cleaned_data["invite_emails"])
+        if unknown and request.POST.get("confirm_unknown") != "1":
+            # Probably a typo: show the form again so the email can be fixed (or confirmed).
+            return render(request, "communities/create.html", {"form": form, "unknown": unknown, "nav": "groups"})
         with transaction.atomic():
             community = form.save(commit=False)
             community.owner = request.user
             community.save()
             Membership.objects.create(community=community, user=request.user)
-            results = [invite(community, e, request.user)[0] for e in form.cleaned_data["invite_emails"]]
-        msg = f"Community “{community.name}” created"
-        if results:
-            msg += f", {len([r for r in results if r != 'self'])} friend(s) invited"
+            results = [invite(community, e, request.user) for e in form.cleaned_data["invite_emails"]]
+        added = [u.nickname for status, u in results if status == "added"]
+        invited = [e for e, (status, _) in zip(form.cleaned_data["invite_emails"], results) if status == "invited"]
+        msg = f"Group “{community.name}” created"
+        if added:
+            msg += ". Added: " + ", ".join(added)
+        if invited:
+            msg += ". Invited (no account yet): " + ", ".join(invited)
         messages.success(request, msg)
-        return redirect("communities:members", pk=community.pk)
+        return redirect("communities:rankings", pk=community.pk)
     return render(request, "communities/create.html", {"form": form, "nav": "groups"})
 
 
@@ -129,6 +153,7 @@ def community_detail(request, pk, tab="rankings"):
         ctx["invitations"] = community.invitations.all() if ctx["is_owner"] else []
         ctx["invite_form"] = InviteForm()
         ctx["show_invite"] = request.GET.get("invite") == "1"
+        ctx["unknown_email"] = request.GET.get("unknown", "")
     elif tab == "rankings":
         ctx["rows"] = community_ranking(community)
     elif tab == "bets":
@@ -149,8 +174,14 @@ def _group_bets_context(request, community):
     code = request.GET.get("league", "")
     chips = chip_context(matches, user, code)
     matches = chip_filter(matches, user, code)
-    tips = (Prediction.objects.filter(match__in=[m.pk for m in matches], user__in=member_ids)
-            .select_related("user").order_by("user__nickname"))
+    tips = list(Prediction.objects.filter(match__in=[m.pk for m in matches], user__in=member_ids)
+                .select_related("user").order_by("user__nickname")
+                .annotate(likes=Count("reactions", filter=Q(reactions__value=Reaction.LIKE)),
+                          dislikes=Count("reactions", filter=Q(reactions__value=Reaction.DISLIKE))))
+    mine = {r.prediction_id: r.value for r in Reaction.objects.filter(user=user, prediction__in=tips)}
+    for p in tips:
+        p.my_reaction = mine.get(p.pk)
+    attach_social(tips)  # who liked / disliked and the comment threads
     by_match = {}
     for p in tips:
         by_match.setdefault(p.match_id, []).append(p)
@@ -161,10 +192,11 @@ def _group_bets_context(request, community):
         "bet_upcoming": [m for m in matches if m.status != Match.FINISHED],
         "bet_finished": sorted((m for m in matches if m.status == Match.FINISHED), key=lambda m: m.kickoff, reverse=True),
         "open_match": request.GET.get("match", ""),
+        "open_thread": request.GET.get("thread", ""),
     }
 
 
-VISIT_DAYS = 7
+VISIT_DAYS = 14
 
 
 def _visits_context(request, community):
@@ -184,7 +216,11 @@ def _visits_context(request, community):
                                    | Q(away_team__name__in=team_names))
     elif league_code:
         upcoming = upcoming.filter(league__code=league_code)
-    matches = list(upcoming[:60])
+    q = request.GET.get("q", "").strip()
+    if q:
+        upcoming = upcoming.filter(Q(home_team__name__icontains=q) | Q(away_team__name__icontains=q)
+                                   | Q(home_team__short_name__icontains=q) | Q(away_team__short_name__icontains=q))
+    matches = list(upcoming[:120])
 
     answers = (Attendance.objects.filter(community=community, match__in=matches)
                .select_related("user").order_by("user__nickname"))
@@ -200,7 +236,12 @@ def _visits_context(request, community):
         m.home_fav = m.home_team.name.lower() in fav_teams
         m.away_fav = m.away_team.name.lower() in fav_teams
         m.local_day = timezone.localtime(m.kickoff).date()
-    return {"visit_matches": matches, "visit_leagues": leagues, "league_code": league_code,
+        m.is_favorite = m.home_fav or m.away_fav
+    # Matches of favourite clubs on top; the rest by day.
+    fav_matches = [m for m in matches if m.is_favorite]
+    matches = [m for m in matches if not m.is_favorite]
+    return {"visit_matches": matches, "visit_favorites": fav_matches, "visit_q": q,
+            "visit_leagues": leagues, "league_code": league_code,
             "has_favorites": bool(fav_leagues or fav_teams), "visit_days": VISIT_DAYS,
             "open_match": request.GET.get("match", "")}
 
@@ -228,6 +269,9 @@ def attend(request, pk, match_id):
             "not": [a.user.nickname for a in rows if not a.going],
             "mine": mine,
         })
+    nxt = request.POST.get("next", "")
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return redirect(nxt)  # answered from the match detail
     url = reverse("communities:visits", args=[pk]) + f"?match={match.pk}"
     if request.POST.get("league"):
         url += f"&league={request.POST['league']}"
@@ -241,10 +285,13 @@ def invite_member(request, pk):
     if not community.is_owner(request.user):
         raise Http404
     form = InviteForm(request.POST)
+    if form.is_valid() and unknown_emails([form.cleaned_data["email"]]) and request.POST.get("confirm_unknown") != "1":
+        email = form.cleaned_data["email"]
+        return redirect(reverse("communities:members", args=[pk]) + f"?invite=1&unknown={quote(email)}#invite")
     if form.is_valid():
         status, user = invite(community, form.cleaned_data["email"], request.user)
         text = {
-            "added": f"{user} added to the community" if user else "",
+            "added": f"{user} added to the group" if user else "",
             "already": f"{user} is already a member",
             "invited": f"Invitation saved. {form.cleaned_data['email']} joins after signing up.",
             "self": "You are already a member",
@@ -265,7 +312,7 @@ def remove_member(request, pk, user_id):
     m = get_object_or_404(Membership, community=community, user_id=user_id)
     name = m.user.nickname
     m.delete()
-    messages.success(request, f"{name} removed from the community")
+    messages.success(request, f"{name} removed from the group")
     return redirect("communities:members", pk=pk)
 
 
@@ -294,7 +341,7 @@ def join(request, pk):
 def leave(request, pk):
     community = get_object_or_404(Community, pk=pk)
     if community.is_owner(request.user):
-        messages.error(request, "You own this community. Delete it in Settings instead.")
+        messages.error(request, "You own this group. Delete it in Settings instead.")
         return redirect("communities:detail", pk=pk)
     Membership.objects.filter(community=community, user=request.user).delete()
     messages.success(request, f"You left “{community.name}”")
@@ -311,7 +358,7 @@ def community_settings(request, pk):
         if "delete" in request.POST:
             name = community.name
             community.delete()
-            messages.success(request, f"Community “{name}” deleted")
+            messages.success(request, f"Group “{name}” deleted")
             return redirect("communities:list")
         if form.is_valid():
             form.save()

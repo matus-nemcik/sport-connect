@@ -15,13 +15,13 @@
     {% include "communities/_privacy_tag.html" %}{% icon "chevron" %}
   </a>
   {% empty %}
-  <div class="empty"><strong>No communities yet</strong>Create one and invite your friends.</div>
+  <div class="empty"><strong>No groups yet</strong>Create one and invite your friends.</div>
   {% endfor %}
 </div>
-<a class="btn secondary block" style="margin-top:12px" href="{% url 'communities:create' %}">{% icon "plus" %}Create community</a>
+<a class="btn secondary block" style="margin-top:12px" href="{% url 'communities:create' %}">{% icon "plus" %}Create group</a>
 
 <section class="section">
-  <div class="section-head"><h2>Discover public communities</h2></div>
+  <div class="section-head"><h2>Discover public groups</h2></div>
   <form method="get" class="search" role="search" style="margin-bottom:10px">{% icon "search" %}
     <label class="sr-only" for="q">Search communities</label>
     <input type="search" id="q" name="q" value="{{ q }}" placeholder="Search by name">
@@ -34,7 +34,7 @@
       <form method="post" action="{% url 'communities:join' c.pk %}">{% csrf_token %}<button class="btn sm" type="submit">Join</button></form>
     </div>
     {% empty %}
-    <div class="empty">{% if q %}No public community matches “{{ q }}”.{% else %}No other public communities right now.{% endif %}</div>
+    <div class="empty">{% if q %}No public group matches “{{ q }}”.{% else %}No other public groups right now.{% endif %}</div>
     {% endfor %}
   </div>
 </section>

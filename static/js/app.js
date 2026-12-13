@@ -168,8 +168,11 @@
           form.querySelector(".yes").setAttribute("aria-pressed", res.mine === true ? "true" : "false");
           form.querySelector(".no").setAttribute("aria-pressed", res.mine === false ? "true" : "false");
           var visit = form.closest(".visit");
-          visit.querySelector("[data-going-count]").textContent = res.going.length ? res.going.length + " going" : "Nobody going yet";
+          if (!visit) return;
+          var count = visit.querySelector("[data-going-count]");
+          if (count) count.textContent = res.going.length ? res.going.length + " going" : "Nobody going yet";
           var panel = visit.querySelector(".who-panel");
+          if (!panel) return;
           panel.querySelector('[data-people="going"]').innerHTML = people(res.going, "Nobody yet. Be the first!");
           panel.querySelector('[data-people="not"]').innerHTML = people(res.not, "–");
           var labels = panel.querySelectorAll(".label");
@@ -342,4 +345,31 @@
     if (li) { e.preventDefault(); e.stopPropagation(); open(items[+li.dataset.i]); }
   });
   document.addEventListener("pointerdown", function (e) { if (!box.contains(e.target) && !list.contains(e.target)) close(); });
+})();
+
+// Invitations: warn while typing when an email has no SportConnect account (usually a typo).
+(function () {
+  document.querySelectorAll("[data-email-check]").forEach(function (box) {
+    var input = box.querySelector("input[name=invite_emails], input[name=email]");
+    var warn = box.querySelector("[data-email-warning]");
+    if (!input || !warn || !window.fetch) return;
+    var list = warn.querySelector("[data-unknown-list]");
+    var timer, seq = 0;
+    function check() {
+      var v = input.value.trim();
+      var complete = v.split(/[\s,;]+/).filter(function (e) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e); });
+      if (!complete.length) { warn.hidden = true; return; }
+      var my = ++seq;
+      fetch(box.dataset.url + "?emails=" + encodeURIComponent(complete.join(",")), { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (my !== seq) return;
+          warn.hidden = !res.unknown.length;
+          list.textContent = res.unknown.join(", ");
+        })
+        .catch(function () {});
+    }
+    input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(check, 500); });
+    input.addEventListener("blur", check);
+  });
 })();

@@ -6,6 +6,7 @@ app_name = "communities"
 urlpatterns = [
     path("", views.community_list, name="list"),
     path("new/", views.community_create, name="create"),
+    path("check-emails/", views.check_emails, name="check_emails"),
     path("<int:pk>/", views.community_detail, name="detail"),  # opens on Rankings
     path("<int:pk>/rankings/", views.community_detail, {"tab": "rankings"}, name="rankings"),
     path("<int:pk>/members/", views.community_detail, {"tab": "members"}, name="members"),

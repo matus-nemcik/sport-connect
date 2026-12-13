@@ -1,16 +1,28 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}New community{% endblock %}
+{% block title %}New group{% endblock %}
 {% block content %}
 <a class="back" href="{% url 'communities:list' %}">{% icon "back" %}Groups</a>
-<h1>New community</h1>
+<h1>New group</h1>
 <p class="subtitle" style="margin-bottom:18px">Bring your friends together for matchday.</p>
 <form method="post" class="card" novalidate>
   {% csrf_token %}
   {% include "partials/field.html" with field=form.name %}
   {% include "partials/privacy.html" with field=form.privacy %}
-  {% include "partials/field.html" with field=form.invite_emails %}
+  <div class="field" data-email-check data-url="{% url 'communities:check_emails' %}">
+    <label for="{{ form.invite_emails.id_for_label }}">{{ form.invite_emails.label }}</label>
+    {{ form.invite_emails }}
+    {% if form.invite_emails.errors %}<ul class="errors">{% for e in form.invite_emails.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <div class="email-warning" role="alert" data-email-warning {% if not unknown %}hidden{% endif %}>
+      {% load ui %}{% icon "alert" %}
+      <div><strong>No SportConnect account for: <span data-unknown-list>{{ unknown|join:", " }}</span></strong>
+        <span>Check for a typo and fix the email above.</span>
+        {% if unknown %}<label class="switch-row small"><input type="checkbox" name="confirm_unknown" value="1"> The email is correct – invite anyway (they join after signing up)</label>{% endif %}
+      </div>
+    </div>
+    {% if form.invite_emails.help_text %}<div class="help">{{ form.invite_emails.help_text }}</div>{% endif %}
+  </div>
   {% include "partials/field.html" with field=form.description %}
-  <button class="btn block" type="submit">Create community</button>
+  <button class="btn block" type="submit">Create group</button>
 </form>
 {% endblock %}

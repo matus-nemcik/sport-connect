@@ -4,7 +4,7 @@
 <main class="auth"><div class="page">
   <span class="brand">Sport<span>Connect</span></span>
   <h1>Create account</h1>
-  <p class="subtitle">Tip football results, join your friends' community and climb the ranking.</p>
+  <p class="subtitle">Tip football results, join your friends' group and climb the ranking.</p>
   <form method="post" novalidate>
     {% csrf_token %}
     {% for field in form %}{% include "partials/field.html" %}{% endfor %}

@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.test import TestCase
@@ -94,10 +95,19 @@ class CommunityTests(TestCase):
         self.client.force_login(self.tondo)
 
     def test_create_private_with_invite(self):
-        r = self.client.post(reverse("communities:create"), {
-            "name": "Futbaloví experti", "privacy": "private", "invite_emails": "pavol@x.sk, new@x.sk"})
+        data = {"name": "Futbaloví experti", "privacy": "private", "invite_emails": "pavol@x.sk, new@x.sk"}
+        # unknown e-mail (maybe a typo): the form comes back with a warning, nothing is created yet
+        r = self.client.post(reverse("communities:create"), data)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["unknown"], ["new@x.sk"])
+        self.assertContains(r, "No SportConnect account for")
+        self.assertFalse(Community.objects.filter(name="Futbaloví experti").exists())
+        # confirmed: created, opened on Rankings with a summary of who was added
+        r = self.client.post(reverse("communities:create"), {**data, "confirm_unknown": "1"}, follow=True)
         c = Community.objects.get(name="Futbaloví experti")
-        self.assertRedirects(r, reverse("communities:members", args=[c.pk]))
+        self.assertRedirects(r, reverse("communities:rankings", args=[c.pk]))
+        self.assertContains(r, "Added: Pavol")
+        self.assertContains(r, "Invited (no account yet): new@x.sk")
         self.assertTrue(c.is_private)
         self.assertTrue(c.has_member(self.pavol))
         self.assertTrue(Invitation.objects.filter(community=c, email="new@x.sk").exists())
@@ -440,3 +450,66 @@ class ClubPageAndCancelTipTests(TestCase):
         self.m.save()
         self.client.post(reverse("matches:delete_tip", args=[self.m.pk]))
         self.assertTrue(Prediction.objects.exists())
+
+
+class Round2ChangesTests(TestCase):
+    def setUp(self):
+        self.a = User.objects.create_user("a2@x.sk", "pw", nickname="Anna")
+        self.b = User.objects.create_user("b2@x.sk", "pw", nickname="Boris")
+        self.g = Community.objects.create(name="Friends", owner=self.a)
+        for u in (self.a, self.b):
+            Membership.objects.create(community=self.g, user=u)
+        self.m = make_match(days=10)
+        self.client.force_login(self.a)
+
+    def test_wording_is_group_everywhere(self):
+        for url in (reverse("communities:create"), reverse("communities:list"),
+                    reverse("communities:settings", args=[self.g.pk]), reverse("matches:detail", args=[self.m.pk])):
+            html = self.client.get(url).content.decode()
+            visible = re.sub(r"<[^>]+>", " ", html)
+            self.assertNotRegex(visible, r"\bCommunit(y|ies)\b", url)
+
+    def test_check_emails_and_member_invite_typo(self):
+        r = self.client.get(reverse("communities:check_emails"), {"emails": "b2@x.sk, marek@exmaple.com"})
+        self.assertEqual(r.json()["unknown"], ["marek@exmaple.com"])
+        url = reverse("communities:invite", args=[self.g.pk])
+        r = self.client.post(url, {"email": "marek@exmaple.com"})
+        self.assertIn("unknown=marek%40exmaple.com", r.url)
+        self.assertFalse(Invitation.objects.exists())
+        self.client.post(url, {"email": "marek@exmaple.com", "confirm_unknown": "1"})
+        self.assertTrue(Invitation.objects.filter(email="marek@exmaple.com").exists())
+
+    def test_visits_14_days_search_and_favourites_on_top(self):
+        other = make_match(days=3)
+        other.home_team = Team.objects.create(name="Arsenal")
+        other.away_team = Team.objects.create(name="Chelsea")
+        other.save()
+        self.a.favorite_teams.add(self.m.home_team)
+        r = self.client.get(reverse("communities:visits", args=[self.g.pk]))
+        self.assertEqual([m.pk for m in r.context["visit_favorites"]], [self.m.pk])  # 10 days ahead, favourite
+        self.assertEqual([m.pk for m in r.context["visit_matches"]], [other.pk])
+        r = self.client.get(reverse("communities:visits", args=[self.g.pk]), {"q": "arsen"})
+        self.assertEqual([m.pk for m in r.context["visit_matches"]], [other.pk])
+        self.assertEqual(r.context["visit_favorites"], [])
+
+    def test_watching_together_in_match_detail(self):
+        r = self.client.get(reverse("matches:detail", args=[self.m.pk]))
+        self.assertEqual([g.name for g in r.context["watch_groups"]], ["Friends"])
+        nxt = reverse("matches:detail", args=[self.m.pk])
+        r = self.client.post(reverse("communities:attend", args=[self.g.pk, self.m.pk]), {"value": "going", "next": nxt})
+        self.assertRedirects(r, nxt)
+        r = self.client.get(nxt)
+        self.assertEqual([u.nickname for u in r.context["watch_groups"][0].going], ["Anna"])
+
+    def test_new_tip_prefilled_and_group_bets_reactions(self):
+        r = self.client.get(reverse("matches:detail", args=[self.m.pk]))
+        self.assertEqual((r.context["form"]["home_score"].value(), r.context["form"]["away_score"].value()), (0, 0))
+        tip = Prediction.objects.create(user=self.b, match=self.m, home_score=2, away_score=0)
+        Reaction.objects.create(prediction=tip, user=self.a, value=Reaction.LIKE)
+        BetComment.objects.create(prediction=tip, user=self.a, text="Nice one")
+        r = self.client.get(reverse("communities:bets", args=[self.g.pk]))
+        [m] = r.context["bet_upcoming"]
+        [p] = m.group_tips
+        self.assertEqual((p.likes, p.my_reaction, [c.text for c in p.thread]), (1, 1, ["Nice one"]))
+        self.assertContains(r, reverse("matches:react", args=[tip.pk]))
+        self.assertContains(r, reverse("matches:comment", args=[tip.pk]))

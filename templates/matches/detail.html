@@ -79,18 +79,48 @@
   <div class="section-head"><h2>Reactions to your tip</h2>
     <span class="small muted">{% icon "thumb-up" %} {{ my_tip.likers|length }} · {% icon "thumb-down" %} {{ my_tip.dislikers|length }}</span></div>
   <div class="card thread-card">
-    {% if not my_tip.likers and not my_tip.dislikers and not my_tip.thread %}<p class="small muted" style="margin:0 0 10px">Nobody has reacted yet. Friends in your communities can like, dislike and comment on your tip.</p>{% endif %}
+    {% if not my_tip.likers and not my_tip.dislikers and not my_tip.thread %}<p class="small muted" style="margin:0 0 10px">Nobody has reacted yet. Friends in your groups can like, dislike and comment on your tip.</p>{% endif %}
     {% include "matches/_thread.html" with p=my_tip %}
+  </div>
+</section>
+{% endif %}
+
+{% if watch_groups %}
+<section class="section" id="watch">
+  <div class="section-head"><h2>Watching together</h2><span class="small muted">Tell your group you'll be there</span></div>
+  <div class="list">
+    {% for g in watch_groups %}
+    <div class="visit" id="watch-{{ g.pk }}">
+      <div class="list-item visit-row">
+        <a class="visit-match" href="{% url 'communities:visits' g.pk %}?match={{ match.pk }}#visit-{{ match.pk }}" data-visit-toggle="watch-who-{{ g.pk }}" aria-controls="watch-who-{{ g.pk }}" aria-expanded="false">
+          <span class="avatar">{{ g.name|slice:":1"|upper }}</span>
+          <span class="teams"><strong>{{ g.name }}</strong>
+            <span class="going-count small" data-going-count>{% if g.going %}{{ g.going|length }} going{% else %}Nobody going yet{% endif %}</span></span>
+        </a>
+        <form method="post" action="{% url 'communities:attend' g.pk match.pk %}" class="attend" data-attend>
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}#watch">
+          <button class="attend-btn yes" type="submit" name="value" value="going" aria-pressed="{% if g.my_answer is True %}true{% else %}false{% endif %}">{% icon "check" %}<span>I'm going</span></button>
+          <button class="attend-btn no" type="submit" name="value" value="not" aria-pressed="{% if g.my_answer is False %}true{% else %}false{% endif %}">{% icon "x" %}<span>Can't make it</span></button>
+        </form>
+      </div>
+      <div class="who-panel" id="watch-who-{{ g.pk }}" hidden>
+        <div class="label">Going to watch ({{ g.going|length }})</div>
+        <div class="people" data-people="going">{% for u in g.going %}<span class="person"><span class="avatar xs">{{ u.initial }}</span>{{ u.nickname }}</span>{% empty %}<span class="small muted">Nobody yet. Be the first!</span>{% endfor %}</div>
+        <div class="label" style="margin-top:10px">Can't make it ({{ g.not_going|length }})</div>
+        <div class="people" data-people="not">{% for u in g.not_going %}<span class="person"><span class="avatar xs">{{ u.initial }}</span>{{ u.nickname }}</span>{% empty %}<span class="small muted">–</span>{% endfor %}</div>
+      </div>
+    </div>
+    {% endfor %}
   </div>
 </section>
 {% endif %}
 
 <section class="section" id="community-bets">
   <div class="section-head">
-    <h2>Community bets</h2>
+    <h2>Group bets</h2>
     {% if communities %}
     <form method="get" class="select-inline" data-autosubmit>
-      <label class="sr-only" for="community">Community</label>
+      <label class="sr-only" for="community">Group</label>
       <select id="community" name="community">
         {% for c in communities %}<option value="{{ c.pk }}" {% if c.pk == community.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select>
@@ -122,7 +152,7 @@
     {% empty %}
     <div class="empty">
       {% if community %}<strong>No tips from {{ community.name }} yet</strong>Be the first and invite your friends to tip too.
-      {% else %}<strong>You are not in any community</strong><a href="{% url 'communities:create' %}">Create one</a> to compare tips with friends.{% endif %}
+      {% else %}<strong>You are not in any group</strong><a href="{% url 'communities:create' %}">Create one</a> to compare tips with friends.{% endif %}
     </div>
     {% endfor %}
   </div>
