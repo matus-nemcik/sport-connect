@@ -2,7 +2,7 @@
 <div class="home-panel">
   <div class="hp-sec hp-me">
     <div class="hp-row">
-      <div class="hp-mytip"><span class="small muted">Your tip</span>
+      <div class="hp-mytip"><span class="hp-label hp-label-inline">Your tip</span>
         {% if my_tip %}<b class="hp-tip">{{ my_tip.score }}</b>{% if my_tip.points is not None %}<span class="tag pts-{{ my_tip.points }}">+{{ my_tip.points }}</span>{% endif %}
         {% elif match.is_open %}<span class="small">not tipped yet</span>{% else %}<span class="small muted">–</span>{% endif %}
         {% if my_tip and my_tip.likers or my_tip.dislikers or my_tip.thread %}
@@ -25,7 +25,7 @@
     <div class="hp-bet bet-wrap" id="bet-{{ b.pk }}"{% if forloop.counter > 3 %} data-extra hidden{% endif %}>
       <div class="hp-bet-row">
         <a class="avatar xs" href="{% url 'friends:profile' b.user.pk %}">{{ b.user.initial }}</a>
-        <span class="hp-who"><a class="user-link" href="{% url 'friends:profile' b.user.pk %}">{{ b.user.nickname }}</a>{% if b.comment %}<span class="hp-note">“{{ b.comment }}”</span>{% endif %}</span>
+        <span class="hp-who"><a class="user-link" href="{% url 'friends:profile' b.user.pk %}">{{ b.user.nickname }}</a>{% if b.comment %}<span class="hp-note" title="{{ b.comment }}">“{{ b.comment }}”</span>{% endif %}</span>
         <b class="hp-score">{{ b.score }}</b>{% if b.points is not None %}<span class="tag pts-{{ b.points }}">+{{ b.points }}</span>{% endif %}
         <form method="post" action="{% url 'matches:react' b.pk %}" class="reactions">
           {% csrf_token %}

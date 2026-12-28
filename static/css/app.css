@@ -663,3 +663,7 @@ input.toggle:checked::after { transform: translateX(18px); }
 .going-groups .tag { font-size: 11px; }
 .hp-mytip .hp-more { color: var(--primary); font-weight: 600; }
 .hp-mytip .hp-more:hover { color: var(--primary); text-decoration: underline; }
+.hp-label-inline { margin: 0 4px 0 0; }
+.hp-who { flex-direction: row; align-items: baseline; gap: 6px; }
+.hp-who .user-link { flex: none; }
+.hp-note { flex: 1; min-width: 0; max-width: 60%; }
