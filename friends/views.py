@@ -87,21 +87,25 @@ def profile(request, user_id):
     rel = relation(request.user, other)
     vis = other.profile_visibility
     can_see = rel == "self" or vis == "public" or (vis == "friends" and rel == "friends")
-    history = []
+    history, upcoming = [], []
     if can_see:
-        history = (Prediction.objects.filter(user=other, points__isnull=False)
-                   .select_related("match", "match__home_team", "match__away_team", "match__league")
-                   .order_by("-match__kickoff")[:20])
+        tips = Prediction.objects.filter(user=other).select_related(
+            "match", "match__home_team", "match__away_team", "match__league")
         fav_names = {n.lower() for n in request.user.favorite_teams.values_list("name", flat=True)}
-        cards = []
-        for p in history:  # shown as match cards (crests, result) with this user's tip on the side
-            m = p.match
-            m.my_tip = p
-            m.home_fav = m.home_team.name.lower() in fav_names
-            m.away_fav = m.away_team.name.lower() in fav_names
-            cards.append(m)
-        history = cards
+
+        def cards(predictions):  # match cards (crests, result) with this user's tip on the side
+            out = []
+            for p in predictions:
+                m = p.match
+                m.my_tip = p
+                m.home_fav = m.home_team.name.lower() in fav_names
+                m.away_fav = m.away_team.name.lower() in fav_names
+                out.append(m)
+            return out
+
+        upcoming = cards(tips.filter(points__isnull=True).order_by("match__kickoff")[:20])
+        history = cards(tips.filter(points__isnull=False).order_by("-match__kickoff")[:20])
     return render(request, "friends/profile.html", {
         "other": other, "rel": rel, "can_see": can_see, "stats": other.stats() if can_see else None,
-        "history": history, "nav": "friends",
+        "history": history, "upcoming": upcoming, "nav": "friends",
     })

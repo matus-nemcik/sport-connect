@@ -703,3 +703,16 @@ class GoingPageTests(TestCase):
         self.assertContains(r, "1 person you know is going")
         r = self.client.get(reverse("matches:going", args=[m.pk]))
         self.assertEqual([(e.user.nickname, e.groups) for e in r.context["known_going"]], [("Tondo", ["Pub"])])
+
+
+class ProfileUpcomingTests(TestCase):
+    def test_profile_shows_upcoming_and_evaluated_tips(self):
+        p = User.objects.create_user("p6@x.sk", "pw", nickname="Pavol")
+        t = User.objects.create_user("t6@x.sk", "pw", nickname="Tondo", profile_visibility="public")
+        soon = make_match(days=2)
+        Prediction.objects.create(user=t, match=soon, home_score=1, away_score=0)
+        self.client.force_login(p)
+        self.client.get(reverse("variant", args=["a"]))
+        r = self.client.get(reverse("friends:profile", args=[t.pk]))
+        self.assertEqual([m.pk for m in r.context["upcoming"]], [soon.pk])
+        self.assertContains(r, "Evaluated tips")

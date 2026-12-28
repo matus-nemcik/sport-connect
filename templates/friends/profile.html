@@ -25,7 +25,12 @@
   </div>
 </section>
 <section class="section">
-  <div class="section-head"><h2>Tip history</h2><span class="small muted">Their tip and points on the right</span></div>
+  <div class="section-head"><h2>Upcoming tips</h2><span class="small muted">Not evaluated yet</span></div>
+  {% for m in upcoming %}{% include "matches/_card.html" with show_league=True %}
+  {% empty %}<div class="card empty">No upcoming tips.</div>{% endfor %}
+</section>
+<section class="section">
+  <div class="section-head"><h2>Evaluated tips</h2><span class="small muted">Their tip and points on the right</span></div>
   {% for m in history %}{% include "matches/_card.html" with show_league=True %}
   {% empty %}<div class="card empty">No evaluated tips yet.</div>{% endfor %}
 </section>

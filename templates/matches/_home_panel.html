@@ -34,12 +34,6 @@
         </form>
         <a class="react-btn comment-btn" href="{% url 'matches:detail' match.pk %}#bet-{{ b.pk }}" data-thread-toggle="hthread-{{ b.pk }}" aria-controls="hthread-{{ b.pk }}" aria-expanded="false" title="Comments">{% icon "comment" %}<span data-comment-count>{{ b.thread|length }}</span><span class="sr-only"> comments</span></a>
       </div>
-      {% if b.thread %}
-      {% with c=b.thread.0 %}
-      <div class="hp-preview"><b>{{ c.user.nickname }}</b> {{ c.text }}
-        {% if b.thread|length > 1 %}<a href="#" class="hp-more" data-thread-toggle="hthread-{{ b.pk }}">Show {{ b.thread|length|add:"-1" }} more</a>{% else %}<a href="#" class="hp-more" data-thread-toggle="hthread-{{ b.pk }}">Reply</a>{% endif %}</div>
-      {% endwith %}
-      {% endif %}
       <div class="thread hp-thread" id="hthread-{{ b.pk }}" hidden>{% include "matches/_thread.html" with p=b %}</div>
     </div>
     {% empty %}
