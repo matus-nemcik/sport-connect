@@ -55,6 +55,7 @@
             var wrap = form.closest(".bet-wrap");
             if (wrap) window.scRenderWho(wrap.querySelector(".thread"), res.likers, res.dislikers);
           }
+          window.scChanged && window.scChanged(form);
         })
         .catch(function () { form.submit(); })
         .finally(function () { buttons.forEach(function (b) { b.disabled = false; }); });
@@ -136,6 +137,7 @@
           var wrap = form.closest(".bet-wrap");
           var count = wrap && wrap.querySelector("[data-comment-count]");
           if (count) count.textContent = c.count;
+          window.scChanged && window.scChanged(form);
         })
         .catch(function () { form.submit(); })
         .finally(function () { btn.disabled = false; });
@@ -151,6 +153,18 @@
       return '<span class="person"><span class="avatar xs">' + esc(n.charAt(0).toUpperCase()) + "</span>" + esc(n) + "</span>";
     }).join("");
   }
+  function fill(visit, res) {
+    var count = visit.querySelector("[data-going-count]");
+    if (count) count.textContent = res.going.length ? res.going.length + " going" : "Nobody going yet";
+    var panel = visit.querySelector(".who-panel");
+    if (!panel) return;
+    panel.querySelector('[data-people="going"]').innerHTML = people(res.going, "Nobody yet. Be the first!");
+    panel.querySelector('[data-people="not"]').innerHTML = people(res.not, "–");
+    var labels = panel.querySelectorAll(".label");
+    labels[0].textContent = "Going to watch (" + res.going.length + ")";
+    labels[1].textContent = "Can't make it (" + res.not.length + ")";
+  }
+
   // delegated: also works for content loaded later (e.g. the Home panels in version A)
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-visit-toggle]");
@@ -173,17 +187,17 @@
         .then(function (res) {
           form.querySelector(".yes").setAttribute("aria-pressed", res.mine === true ? "true" : "false");
           form.querySelector(".no").setAttribute("aria-pressed", res.mine === false ? "true" : "false");
+          window.scChanged && window.scChanged(form);
+          var watch = form.closest("[data-watch]");
+          if (watch && res.groups) {  // one answer, shown in every group (and friends)
+            Object.keys(res.groups).forEach(function (id) {
+              var row = watch.querySelector('[data-watch-group="' + id + '"]');
+              if (row) fill(row, res.groups[id]);
+            });
+            return;
+          }
           var visit = form.closest(".visit");
-          if (!visit) return;
-          var count = visit.querySelector("[data-going-count]");
-          if (count) count.textContent = res.going.length ? res.going.length + " going" : "Nobody going yet";
-          var panel = visit.querySelector(".who-panel");
-          if (!panel) return;
-          panel.querySelector('[data-people="going"]').innerHTML = people(res.going, "Nobody yet. Be the first!");
-          panel.querySelector('[data-people="not"]').innerHTML = people(res.not, "–");
-          var labels = panel.querySelectorAll(".label");
-          labels[0].textContent = "Going to watch (" + res.going.length + ")";
-          labels[1].textContent = "Can't make it (" + res.not.length + ")";
+          if (visit) fill(visit, res);
         })
         .catch(function () { form.submit(); });
   });
@@ -394,9 +408,35 @@
     card.after(wrap); card.classList.add("open"); link.setAttribute("aria-expanded", "true");
     fetch(link.dataset.homePanel, { credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-      .then(function (html) { wrap.innerHTML = html; })
+      .then(function (html) { wrap.innerHTML = html; refresh(card); })
       .catch(function () { window.location.href = link.href; });
   });
+
+  // FR2: the small counters on a Home card follow what happens in its panel right away.
+  function refresh(card) {
+    var box = card && card.querySelector("[data-counts]");
+    if (!box) return;
+    fetch(box.dataset.counts, { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (n) {
+        ["tips", "reactions", "comments", "going"].forEach(function (k) {
+          var el = box.querySelector('[data-n="' + k + '"]');
+          if (el) el.textContent = n[k];
+        });
+        box.setAttribute("aria-label", n.tips + " tips, " + n.reactions + " likes and dislikes, " + n.comments + " comments, " + n.going + " going");
+        var fr = card.querySelector(".friend-activity");
+        if (fr) {
+          fr.hidden = !n.friends.length;
+          fr.querySelector("[data-friends]").textContent = n.friends.join(", ");
+          card.classList.toggle("friends-active", n.friends.length > 0);
+        }
+      })
+      .catch(function () {});
+  }
+  window.scChanged = function (el) {
+    var wrap = el.closest(".home-panel-wrap");
+    if (wrap) refresh(wrap.previousElementSibling);
+  };
 
   // FR6: share a match – the phone's share sheet, or copy the link on a computer.
   document.addEventListener("click", function (e) {

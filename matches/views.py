@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from communities import visits
 from communities.models import Attendance, Community
 
 from notifications.events import notify_tip_interaction
@@ -121,33 +122,50 @@ def match_list(request):
 
 
 def _interactions(matches, user):
-    """Version A, FR2: how many people tipped, commented and are going, and what my friends did."""
+    """Version A, FR2: counts shown on each Home card and what my friends did.
+    Comments = comments written with a tip + comments under tips; reactions = likes + dislikes;
+    going = people who said "I'm going". interactions = reactions + comments + going."""
     from friends.models import friend_ids
 
     ids = [m.pk for m in matches]
     friends = friend_ids(user)
     tips = dict(Prediction.objects.filter(match__in=ids).values_list("match").annotate(n=Count("pk")))
+    tip_notes = dict(Prediction.objects.filter(match__in=ids).exclude(comment="").values_list("match").annotate(n=Count("pk")))
     comments = dict(BetComment.objects.filter(prediction__match__in=ids).values_list("prediction__match").annotate(n=Count("pk")))
-    going = dict(Attendance.objects.filter(match__in=ids, going=True).values_list("match")
-                 .annotate(n=Count("user", distinct=True)))
+    reactions = dict(Reaction.objects.filter(prediction__match__in=ids).values_list("prediction__match").annotate(n=Count("pk")))
+    going = dict(Attendance.objects.filter(match__in=ids, going=True).values_list("match").annotate(n=Count("pk")))
     activity = {}
     if friends:
         rows = list(Prediction.objects.filter(match__in=ids, user__in=friends).values_list("match", "user__nickname"))
         rows += list(BetComment.objects.filter(prediction__match__in=ids, user__in=friends).values_list("prediction__match", "user__nickname"))
+        rows += list(Reaction.objects.filter(prediction__match__in=ids, user__in=friends).values_list("prediction__match", "user__nickname"))
         rows += list(Attendance.objects.filter(match__in=ids, user__in=friends, going=True).values_list("match", "user__nickname"))
         for mid, nick in rows:
             activity.setdefault(mid, []).append(nick)
     for m in matches:
-        m.n_tips, m.n_comments, m.n_going = tips.get(m.pk, 0), comments.get(m.pk, 0), going.get(m.pk, 0)
+        m.n_tips = tips.get(m.pk, 0)
+        m.n_comments = comments.get(m.pk, 0) + tip_notes.get(m.pk, 0)
+        m.n_reactions = reactions.get(m.pk, 0)
+        m.n_going = going.get(m.pk, 0)
+        m.n_interactions = m.n_reactions + m.n_comments + m.n_going
         acts = activity.get(m.pk, [])
-        m.friend_score = len(acts)
+        m.friend_score = len(acts)  # only colours the card, does not move it
         m.friend_names = sorted(set(acts))
     return matches
 
 
+@login_required
+def match_counts(request, pk):
+    """Fresh numbers for one Home card after a like, comment, tip or visit in its panel."""
+    m = get_object_or_404(Match, pk=pk)
+    _interactions([m], request.user)
+    return JsonResponse({"tips": m.n_tips, "comments": m.n_comments, "reactions": m.n_reactions,
+                         "going": m.n_going, "friends": m.friend_names})
+
+
 def _home(request, matches, fav_league_ids, ctx):
     """Version A, FR1 + FR7: Home – by day first, then league; inside a league the matches
-    with the most activity of friends come first. A tap unrolls the match in place."""
+    with the most interactions come first. A tap unrolls the match in place."""
     _interactions(matches, request.user)
     desc = ctx["tab"] == "closed"
 
@@ -160,7 +178,8 @@ def _home(request, matches, fav_league_ids, ctx):
         leagues = []
         for league, ms in groupby(sorted(items, key=lambda m: (m.league_id not in fav_league_ids, m.league.order, m.league.name)),
                                   key=lambda m: m.league):
-            ms = sorted(ms, key=lambda m: (-m.friend_score, m.kickoff))
+            # most interactions (reactions + comments + going) first; friends only change the colour
+            ms = sorted(ms, key=lambda m: (-m.n_interactions, -m.n_tips, m.kickoff))
             leagues.append((league, ms))
         days.append((d, leagues))
     return render(request, "matches/home.html", {**ctx, "days": days, "fav_league_ids": fav_league_ids})
@@ -190,7 +209,7 @@ def home_panel(request, pk):
         b.my_reaction = mine.get(b.pk)
     _attach_social(bets + ([my_tip] if my_tip else []))
     return render(request, "matches/_home_panel.html", {
-        "match": match, "my_tip": my_tip, "bets": bets, "watch_groups": _watch_groups(match, user, communities),
+        "match": match, "my_tip": my_tip, "bets": bets, **_watch_groups(request, match),
         "community": None,
     })
 
@@ -252,26 +271,17 @@ def match_detail(request, pk):
         "match": match, "my_tip": my_tip, "form": form, "editing": editing,
         "communities": communities, "community": community, "bets": bets, "nav": "matches",
         "open_thread": request.GET.get("thread", ""),
-        "watch_groups": _watch_groups(match, user, communities),
+        **_watch_groups(request, match),
     })
 
 
-def _watch_groups(match, user, communities):
-    """For 'Watching together' in the match detail: who of each of my groups is going."""
+def _watch_groups(request, match):
+    """'Watching together': my one answer for the match and who of each of my groups
+    (and my friends in version A) is going. Nothing once the match is over."""
     if match.status == Match.FINISHED or match.kickoff < timezone.now() - timedelta(hours=3):
-        return []
-    groups = [c for c in communities if not c.is_global]
-    answers = (Attendance.objects.filter(match=match, community__in=groups)
-               .select_related("user").order_by("user__nickname"))
-    for g in groups:
-        g.going, g.not_going, g.my_answer = [], [], None
-    by_id = {g.pk: g for g in groups}
-    for a in answers:
-        g = by_id[a.community_id]
-        (g.going if a.going else g.not_going).append(a.user)
-        if a.user_id == user.pk:
-            g.my_answer = a.going
-    return groups
+        return {"watch_groups": [], "watch_mine": None}
+    circles = visits.circles(match, request.user, with_friends=request.variant == "a")
+    return {"watch_groups": circles, "watch_mine": visits.my_answer(match, request.user)}
 
 
 def _attach_social(predictions):

@@ -20,5 +20,5 @@ admin.site.register(Invitation)
 
 @admin.register(Attendance)
 class AttendanceAdmin(admin.ModelAdmin):
-    list_display = ("community", "match", "user", "going", "updated_at")
-    list_filter = ("community", "going")
+    list_display = ("match", "user", "going", "updated_at")
+    list_filter = ("going",)

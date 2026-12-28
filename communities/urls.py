@@ -14,6 +14,7 @@ urlpatterns = [
     path("<int:pk>/bets/", views.community_detail, {"tab": "bets"}, name="bets"),
     path("<int:pk>/visits/", views.community_detail, {"tab": "visits"}, name="visits"),
     path("<int:pk>/visits/<int:match_id>/", views.attend, name="attend"),
+    path("visits/match/<int:match_id>/", views.attend_match, name="attend_match"),
     path("<int:pk>/settings/", views.community_settings, name="settings"),
     path("<int:pk>/invite/", views.invite_member, name="invite"),
     path("<int:pk>/members/<int:user_id>/remove/", views.remove_member, name="remove_member"),

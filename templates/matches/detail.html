@@ -38,12 +38,12 @@
       <form method="post" novalidate data-draft="tip-{{ match.pk }}">
         {% csrf_token %}
         <div class="score-inputs">
-          <div><div class="team-label">{{ match.home_team }}</div>
+          <div><div class="team-label">{% crest match.home_team %}<span>{{ match.home_team }}</span></div>
             <div class="stepper"><button type="button" data-step="-1" aria-label="Decrease {{ match.home_team }} goals">−</button>
               <input type="number" name="home_score" min="0" max="20" inputmode="numeric" required aria-label="{{ match.home_team }} goals" value="{{ form.home_score.value|default_if_none:'' }}">
               <button type="button" data-step="1" aria-label="Increase {{ match.home_team }} goals">+</button></div></div>
           <span class="sep">:</span>
-          <div><div class="team-label">{{ match.away_team }}</div>
+          <div><div class="team-label">{% crest match.away_team %}<span>{{ match.away_team }}</span></div>
             <div class="stepper"><button type="button" data-step="-1" aria-label="Decrease {{ match.away_team }} goals">−</button>
               <input type="number" name="away_score" min="0" max="20" inputmode="numeric" required aria-label="{{ match.away_team }} goals" value="{{ form.away_score.value|default_if_none:'' }}">
               <button type="button" data-step="1" aria-label="Increase {{ match.away_team }} goals">+</button></div></div>
@@ -63,7 +63,7 @@
     {% else %}
       <div class="tip-saved">
         <div class="tip-score pop">{{ my_tip.home_score }} : {{ my_tip.away_score }}</div>
-        <div class="grow small muted">{{ match.home_team }} – {{ match.away_team }}{% if my_tip.comment %}<br>“{{ my_tip.comment }}”{% endif %}</div>
+        <div class="grow small muted"><span class="tip-teams">{% crest match.home_team %}{{ match.home_team }} – {% crest match.away_team %}{{ match.away_team }}</span>{% if my_tip.comment %}<br>“{{ my_tip.comment }}”{% endif %}</div>
         <a class="btn secondary sm" href="?edit=1">{% icon "edit" %}Edit tip</a>
       </div>
       <form method="post" action="{% url 'matches:delete_tip' match.pk %}" class="cancel-tip"
@@ -88,31 +88,8 @@
 
 {% if watch_groups %}
 <section class="section" id="watch">
-  <div class="section-head"><h2>Watching together</h2><span class="small muted">Tell your group you'll be there</span></div>
-  <div class="list">
-    {% for g in watch_groups %}
-    <div class="visit" id="watch-{{ g.pk }}">
-      <div class="list-item visit-row">
-        <a class="visit-match" href="{% url 'communities:visits' g.pk %}?match={{ match.pk }}#visit-{{ match.pk }}" data-visit-toggle="watch-who-{{ g.pk }}" aria-controls="watch-who-{{ g.pk }}" aria-expanded="false">
-          <span class="avatar">{{ g.name|slice:":1"|upper }}</span>
-          <span class="teams"><strong>{{ g.name }}</strong>
-            <span class="going-count small" data-going-count>{% if g.going %}{{ g.going|length }} going{% else %}Nobody going yet{% endif %}</span></span>
-        </a>
-        <form method="post" action="{% url 'communities:attend' g.pk match.pk %}" class="attend" data-attend>
-          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}#watch">
-          <button class="attend-btn yes" type="submit" name="value" value="going" aria-pressed="{% if g.my_answer is True %}true{% else %}false{% endif %}">{% icon "check" %}<span>I'm going</span></button>
-          <button class="attend-btn no" type="submit" name="value" value="not" aria-pressed="{% if g.my_answer is False %}true{% else %}false{% endif %}">{% icon "x" %}<span>Can't make it</span></button>
-        </form>
-      </div>
-      <div class="who-panel" id="watch-who-{{ g.pk }}" hidden>
-        <div class="label">Going to watch ({{ g.going|length }})</div>
-        <div class="people" data-people="going">{% for u in g.going %}<span class="person"><span class="avatar xs">{{ u.initial }}</span>{{ u.nickname }}</span>{% empty %}<span class="small muted">Nobody yet. Be the first!</span>{% endfor %}</div>
-        <div class="label" style="margin-top:10px">Can't make it ({{ g.not_going|length }})</div>
-        <div class="people" data-people="not">{% for u in g.not_going %}<span class="person"><span class="avatar xs">{{ u.initial }}</span>{{ u.nickname }}</span>{% empty %}<span class="small muted">–</span>{% endfor %}</div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
+  <div class="section-head"><h2>Watching together</h2><span class="small muted">One answer for all your groups</span></div>
+  {% include "matches/_watching.html" with idp="d" watch_next=request.get_full_path|add:"#watch" %}
 </section>
 {% endif %}
 

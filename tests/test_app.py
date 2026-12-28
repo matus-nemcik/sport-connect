@@ -496,7 +496,7 @@ class Round2ChangesTests(TestCase):
         r = self.client.get(reverse("matches:detail", args=[self.m.pk]))
         self.assertEqual([g.name for g in r.context["watch_groups"]], ["Friends"])
         nxt = reverse("matches:detail", args=[self.m.pk])
-        r = self.client.post(reverse("communities:attend", args=[self.g.pk, self.m.pk]), {"value": "going", "next": nxt})
+        r = self.client.post(reverse("communities:attend_match", args=[self.m.pk]), {"value": "going", "next": nxt})
         self.assertRedirects(r, nxt)
         r = self.client.get(nxt)
         self.assertEqual([u.nickname for u in r.context["watch_groups"][0].going], ["Anna"])
@@ -632,3 +632,56 @@ class VariantTests(TestCase):
         count = self.p.notifications.count()
         refresh_for(self.p)
         self.assertEqual(self.p.notifications.count(), count)  # no duplicates
+
+
+class Round3FixesTests(TestCase):
+    """Counters on Home cards, one visit answer for all groups, Home order by interactions."""
+
+    def setUp(self):
+        self.p = User.objects.create_user("p4@x.sk", "pw", nickname="Pavol")
+        self.t = User.objects.create_user("t4@x.sk", "pw", nickname="Tondo")
+        self.g1 = Community.objects.create(name="Pub", owner=self.p)
+        self.g2 = Community.objects.create(name="Work", owner=self.p)
+        for g in (self.g1, self.g2):
+            Membership.objects.create(community=g, user=self.p)
+            Membership.objects.create(community=g, user=self.t)
+        self.m = make_match(days=1)
+        self.client.force_login(self.p)
+        self.client.get(reverse("variant", args=["a"]))
+
+    def test_tip_comment_counts_and_counts_endpoint(self):
+        tip = Prediction.objects.create(user=self.t, match=self.m, home_score=1, away_score=0, comment="Easy win")
+        r = self.client.get(reverse("matches:counts", args=[self.m.pk]))
+        self.assertEqual(r.json()["comments"], 1)
+        BetComment.objects.create(prediction=tip, user=self.p, text="No way")
+        Reaction.objects.create(prediction=tip, user=self.p, value=Reaction.LIKE)
+        n = self.client.get(reverse("matches:counts", args=[self.m.pk])).json()
+        self.assertEqual((n["tips"], n["comments"], n["reactions"]), (1, 2, 1))
+
+    def test_one_visit_answer_for_all_groups(self):
+        url = reverse("communities:attend_match", args=[self.m.pk])
+        r = self.client.post(url, {"value": "going"}, headers={"X-Requested-With": "fetch"})
+        groups = r.json()["groups"]
+        self.assertEqual(groups[str(self.g1.pk)]["going"], ["Pavol"])
+        self.assertEqual(groups[str(self.g2.pk)]["going"], ["Pavol"])
+        # answering from one group's Visits changes it everywhere
+        self.client.post(reverse("communities:attend", args=[self.g2.pk, self.m.pk]), {"value": "not"})
+        r = self.client.get(reverse("communities:visits", args=[self.g1.pk]))
+        m = (r.context["visit_matches"] + r.context["visit_favorites"])[0]
+        self.assertEqual(([u.nickname for u in m.going], [u.nickname for u in m.not_going]), ([], ["Pavol"]))
+        r = self.client.get(reverse("matches:home_panel", args=[self.m.pk]))
+        self.assertEqual(r.content.decode().count("I'm going</span>"), 1)
+
+    def test_home_orders_by_interactions_not_friends(self):
+        from friends.models import Friendship
+        quiet = make_match(days=1)
+        busy = make_match(days=1)
+        Friendship.objects.create(from_user=self.p, to_user=self.t, accepted=True)
+        Prediction.objects.create(user=self.t, match=quiet, home_score=0, away_score=0)  # friend's tip only
+        stranger = User.objects.create_user("s4@x.sk", "pw", nickname="Stranger")
+        tip = Prediction.objects.create(user=stranger, match=busy, home_score=2, away_score=2)
+        Reaction.objects.create(prediction=tip, user=self.p, value=Reaction.LIKE)
+        r = self.client.get(reverse("matches:list"))
+        order = [m.pk for _, leagues in r.context["days"] for _, ms in leagues for m in ms]
+        self.assertEqual(order[0], busy.pk)
+        self.assertContains(r, "friends-active")

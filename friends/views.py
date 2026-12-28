@@ -92,6 +92,15 @@ def profile(request, user_id):
         history = (Prediction.objects.filter(user=other, points__isnull=False)
                    .select_related("match", "match__home_team", "match__away_team", "match__league")
                    .order_by("-match__kickoff")[:20])
+        fav_names = {n.lower() for n in request.user.favorite_teams.values_list("name", flat=True)}
+        cards = []
+        for p in history:  # shown as match cards (crests, result) with this user's tip on the side
+            m = p.match
+            m.my_tip = p
+            m.home_fav = m.home_team.name.lower() in fav_names
+            m.away_fav = m.away_team.name.lower() in fav_names
+            cards.append(m)
+        history = cards
     return render(request, "friends/profile.html", {
         "other": other, "rel": rel, "can_see": can_see, "stats": other.stats() if can_see else None,
         "history": history, "nav": "friends",

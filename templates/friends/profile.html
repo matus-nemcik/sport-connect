@@ -25,16 +25,9 @@
   </div>
 </section>
 <section class="section">
-  <div class="section-head"><h2>Tip history</h2></div>
-  <div class="list">
-    {% for p in history %}
-    <a class="list-item" href="{% url 'matches:detail' p.match.pk %}">
-      <span class="grow"><span class="eyebrow" style="font-size:11px;display:block">{{ p.match.league }} · {{ p.match.kickoff|date:"j.n." }}</span>
-        <strong>{{ p.match.home_team }} {{ p.match.home_score }}:{{ p.match.away_score }} {{ p.match.away_team }}</strong></span>
-      <span class="bet-score">{{ p.score }}</span><span class="tag pts-{{ p.points }}">+{{ p.points }}</span>
-    </a>
-    {% empty %}<div class="empty">No evaluated tips yet.</div>{% endfor %}
-  </div>
+  <div class="section-head"><h2>Tip history</h2><span class="small muted">Their tip and points on the right</span></div>
+  {% for m in history %}{% include "matches/_card.html" with show_league=True %}
+  {% empty %}<div class="card empty">No evaluated tips yet.</div>{% endfor %}
 </section>
 {% else %}
 <div class="card empty" style="margin-top:12px">{% icon "lock" %}<strong>{% if other.profile_visibility == 'private' %}This profile is private{% else %}Only friends can see this profile{% endif %}</strong>

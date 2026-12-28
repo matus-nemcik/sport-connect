@@ -18,6 +18,7 @@ from matches.cards import annotate_cards, chip_context, chip_filter
 from matches.models import League, Match, Prediction, Reaction
 from matches.views import _attach_social as attach_social
 
+from . import visits
 from .models import Attendance, Community, Invitation, Membership
 from .ranking import community_ranking
 from notifications.events import notify_group_invite, notify_member_joined
@@ -260,7 +261,7 @@ def _visits_context(request, community):
                                    | Q(home_team__short_name__icontains=q) | Q(away_team__short_name__icontains=q))
     matches = list(upcoming[:120])
 
-    answers = (Attendance.objects.filter(community=community, match__in=matches)
+    answers = (Attendance.objects.filter(user__in=community.members.all(), match__in=matches)
                .select_related("user").order_by("user__nickname"))
     by_match = {}
     for a in answers:
@@ -287,33 +288,42 @@ def _visits_context(request, community):
 @login_required
 @require_POST
 def attend(request, pk, match_id):
-    """'I'm going' / 'Can't make it' for a match. Clicking the same answer again clears it."""
+    """'I'm going' / 'Can't make it' from a group's Visits. The answer is the user's own, so all
+    of their groups see it. Clicking the same answer again clears it."""
     community = get_object_or_404(Community, pk=pk)
     if not community.has_member(request.user):
         raise Http404
     match = get_object_or_404(Match, pk=match_id)
-    going = request.POST.get("value") == "going"
-    existing = Attendance.objects.filter(community=community, match=match, user=request.user).first()
-    if existing and existing.going == going:
-        existing.delete()
-    else:
-        Attendance.objects.update_or_create(community=community, match=match, user=request.user,
-                                            defaults={"going": going})
+    visits.answer(match, request.user, request.POST.get("value") == "going")
     if request.headers.get("X-Requested-With") == "fetch":
-        rows = Attendance.objects.filter(community=community, match=match).select_related("user").order_by("user__nickname")
+        rows = (Attendance.objects.filter(user__in=community.members.all(), match=match)
+                .select_related("user").order_by("user__nickname"))
         mine = next((a.going for a in rows if a.user_id == request.user.pk), None)
         return JsonResponse({
             "going": [a.user.nickname for a in rows if a.going],
             "not": [a.user.nickname for a in rows if not a.going],
             "mine": mine,
         })
-    nxt = request.POST.get("next", "")
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)  # answered from the match detail
     url = reverse("communities:visits", args=[pk]) + f"?match={match.pk}"
     if request.POST.get("league"):
         url += f"&league={request.POST['league']}"
     return redirect(url + f"#visit-{match.pk}")
+
+
+@login_required
+@require_POST
+def attend_match(request, match_id):
+    """One answer for the match from the match detail or the Home panel; returns who of each
+    of my groups (and friends in version A) is going."""
+    match = get_object_or_404(Match, pk=match_id)
+    mine = visits.answer(match, request.user, request.POST.get("value") == "going")
+    if request.headers.get("X-Requested-With") == "fetch":
+        circles = visits.circles(match, request.user, with_friends=request.variant == "a")
+        return JsonResponse({"mine": mine, "groups": visits.as_json(circles)})
+    nxt = request.POST.get("next", "")
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return redirect(nxt)
+    return redirect(match.get_absolute_url())
 
 
 @login_required

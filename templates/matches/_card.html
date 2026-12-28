@@ -16,10 +16,10 @@
       <div class="team"><a class="team-link" href="{% url 'matches:team' m.home_team.pk %}">{% crest m.home_team %}<span class="name">{{ m.home_team }}</span></a>{% fav_star "team" m.home_team m.home_fav "sm" %}{% if m.has_result %}<span class="score">{{ m.home_score }}</span>{% endif %}</div>
       <div class="team"><a class="team-link" href="{% url 'matches:team' m.away_team.pk %}">{% crest m.away_team %}<span class="name">{{ m.away_team }}</span></a>{% fav_star "team" m.away_team m.away_fav "sm" %}{% if m.has_result %}<span class="score">{{ m.away_score }}</span>{% endif %}</div>
       {% if home_mode %}
-      <div class="activity small" aria-label="{{ m.n_tips }} tips, {{ m.n_comments }} comments, {{ m.n_going }} going">
-        <span title="Tips">{% icon "ticket" %}{{ m.n_tips }}</span><span title="Comments">{% icon "comment" %}{{ m.n_comments }}</span><span title="Going to the match">{% icon "users" %}{{ m.n_going }}</span>
+      <div class="activity small" data-counts="{% url 'matches:counts' m.pk %}" aria-label="{{ m.n_tips }} tips, {{ m.n_reactions }} likes and dislikes, {{ m.n_comments }} comments, {{ m.n_going }} going">
+        <span title="Tips">{% icon "ticket" %}<b data-n="tips">{{ m.n_tips }}</b></span><span title="Likes and dislikes">{% icon "thumb-up" %}<b data-n="reactions">{{ m.n_reactions }}</b></span><span title="Comments">{% icon "comment" %}<b data-n="comments">{{ m.n_comments }}</b></span><span title="Going to watch">{% icon "users" %}<b data-n="going">{{ m.n_going }}</b></span>
       </div>
-      {% if m.friend_names %}<div class="friend-activity small">{% icon "friends" %}{{ m.friend_names|join:", " }}</div>{% endif %}
+      <div class="friend-activity small"{% if not m.friend_names %} hidden{% endif %}>{% icon "friends" %}<span data-friends>{{ m.friend_names|join:", " }}</span></div>
       {% endif %}
     </div>
     <div class="match-side">

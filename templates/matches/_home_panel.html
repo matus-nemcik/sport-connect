@@ -42,28 +42,6 @@
 
   {% if watch_groups %}
   <div class="label hp-label">Watching together</div>
-  <div class="list">
-    {% for g in watch_groups %}
-    <div class="visit" id="hwatch-{{ match.pk }}-{{ g.pk }}">
-      <div class="list-item visit-row">
-        <a class="visit-match" href="{% url 'communities:visits' g.pk %}?match={{ match.pk }}#visit-{{ match.pk }}" data-visit-toggle="hwho-{{ match.pk }}-{{ g.pk }}" aria-expanded="false">
-          <span class="avatar">{{ g.name|slice:":1"|upper }}</span>
-          <span class="teams"><strong>{{ g.name }}</strong><span class="going-count small" data-going-count>{% if g.going %}{{ g.going|length }} going{% else %}Nobody going yet{% endif %}</span></span>
-        </a>
-        <form method="post" action="{% url 'communities:attend' g.pk match.pk %}" class="attend" data-attend>
-          {% csrf_token %}<input type="hidden" name="next" value="/">
-          <button class="attend-btn yes" type="submit" name="value" value="going" aria-pressed="{% if g.my_answer is True %}true{% else %}false{% endif %}">{% icon "check" %}<span>I'm going</span></button>
-          <button class="attend-btn no" type="submit" name="value" value="not" aria-pressed="{% if g.my_answer is False %}true{% else %}false{% endif %}">{% icon "x" %}<span>Can't make it</span></button>
-        </form>
-      </div>
-      <div class="who-panel" id="hwho-{{ match.pk }}-{{ g.pk }}" hidden>
-        <div class="label">Going to watch ({{ g.going|length }})</div>
-        <div class="people" data-people="going">{% for u in g.going %}<span class="person"><span class="avatar xs">{{ u.initial }}</span>{{ u.nickname }}</span>{% empty %}<span class="small muted">Nobody yet. Be the first!</span>{% endfor %}</div>
-        <div class="label" style="margin-top:10px">Can't make it ({{ g.not_going|length }})</div>
-        <div class="people" data-people="not">{% for u in g.not_going %}<span class="person"><span class="avatar xs">{{ u.initial }}</span>{{ u.nickname }}</span>{% empty %}<span class="small muted">–</span>{% endfor %}</div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
+  {% include "matches/_watching.html" with idp="h" watch_next="/" %}
   {% endif %}
 </div>

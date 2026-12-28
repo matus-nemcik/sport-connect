@@ -132,7 +132,7 @@ def refresh_for(user, now=None):
         evaluated = Match.objects.filter(predictions__user__in=members, status=Match.FINISHED,
                                          kickoff__date__gte=start, kickoff__date__lt=end).distinct().count()
         comments = BetComment.objects.filter(prediction__user__in=members, created_at__date__gte=start, created_at__date__lt=end).count()
-        going = Attendance.objects.filter(community=g, going=True, updated_at__date__gte=start, updated_at__date__lt=end).count()
+        going = Attendance.objects.filter(user__in=members, going=True, updated_at__date__gte=start, updated_at__date__lt=end).count()
         if not (tips or evaluated or comments or going):
             continue
         rows = community_ranking(g)
