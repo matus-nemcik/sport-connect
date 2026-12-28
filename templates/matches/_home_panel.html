@@ -1,47 +1,64 @@
 {% load ui %}
 <div class="home-panel">
-  <div class="hp-row">
-    <div><span class="label" style="margin:0">Your tip</span>
-      {% if my_tip %}<b class="hp-tip">{{ my_tip.score }}</b>{% if my_tip.points is not None %} <span class="tag pts-{{ my_tip.points }}">+{{ my_tip.points }}</span>{% endif %}
-      {% elif match.is_open %}<span class="small muted">not tipped yet</span>{% else %}<span class="small muted">–</span>{% endif %}</div>
-    <div class="row" style="gap:6px">
-      <button type="button" class="btn sm secondary" data-share data-title="{{ match.home_team }} vs {{ match.away_team }}" data-url="{{ match.get_absolute_url }}">{% icon "share" %}Share</button>
-      <a class="btn sm" href="{% url 'matches:detail' match.pk %}">{% if match.is_open and not my_tip %}Tip it{% elif match.is_open %}Edit tip{% else %}Open{% endif %}</a>
+  <div class="hp-sec hp-me">
+    <div class="hp-row">
+      <div class="hp-mytip"><span class="small muted">Your tip</span>
+        {% if my_tip %}<b class="hp-tip">{{ my_tip.score }}</b>{% if my_tip.points is not None %}<span class="tag pts-{{ my_tip.points }}">+{{ my_tip.points }}</span>{% endif %}
+        {% elif match.is_open %}<span class="small">not tipped yet</span>{% else %}<span class="small muted">–</span>{% endif %}
+        {% if my_tip and my_tip.likers or my_tip.dislikers or my_tip.thread %}
+        <a class="hp-more" href="#" data-thread-toggle="hmine-{{ match.pk }}" aria-expanded="false">{% if my_tip.likers %}{% icon "thumb-up" %}{{ my_tip.likers|length }} {% endif %}{% if my_tip.dislikers %}{% icon "thumb-down" %}{{ my_tip.dislikers|length }} {% endif %}{% if my_tip.thread %}{% icon "comment" %}{{ my_tip.thread|length }}{% endif %}</a>
+        {% endif %}
+      </div>
+      <div class="hp-btns">
+        <button type="button" class="btn sm secondary icon-only" data-share data-title="{{ match.home_team }} vs {{ match.away_team }}" data-url="{{ match.get_absolute_url }}" aria-label="Share match" title="Share">{% icon "share" %}</button>
+        <a class="btn sm" href="{% url 'matches:detail' match.pk %}">{% if match.is_open and not my_tip %}Tip it{% elif match.is_open %}Edit tip{% else %}Open{% endif %}</a>
+      </div>
     </div>
+    {% if my_tip and my_tip.likers or my_tip.dislikers or my_tip.thread %}
+    <div class="thread hp-thread" id="hmine-{{ match.pk }}" hidden>{% include "matches/_thread.html" with p=my_tip %}</div>
+    {% endif %}
   </div>
 
-  {% if my_tip and my_tip.likers or my_tip.dislikers or my_tip.thread %}
-  <div class="label hp-label">Reactions to your tip</div>
-  <div class="hp-mine">{% include "matches/_thread.html" with p=my_tip %}</div>
-  {% endif %}
-
-  <div class="label hp-label">Tips of your friends and groups</div>
-  <div class="list">
+  <div class="hp-sec hp-tips">
+    <div class="hp-label">Friends &amp; groups{% if bets %} · {{ bets|length }} tip{{ bets|length|pluralize }}{% endif %}</div>
     {% for b in bets %}
-    <div class="bet-wrap" id="bet-{{ b.pk }}">
-      <div class="list-item bet">
-        <a class="avatar" href="{% url 'friends:profile' b.user.pk %}">{{ b.user.initial }}</a>
-        <div class="grow"><a class="user-link" href="{% url 'friends:profile' b.user.pk %}"><strong>{{ b.user.nickname }}</strong></a>{% if b.comment %}<div class="comment">“{{ b.comment }}”</div>{% endif %}</div>
-        <div class="bet-score">{{ b.score }}</div>
-        {% if b.points is not None %}<span class="tag pts-{{ b.points }}">+{{ b.points }}</span>{% endif %}
-        <div class="bet-actions">
-          <form method="post" action="{% url 'matches:react' b.pk %}" class="reactions">
-            {% csrf_token %}
-            <button class="react-btn like" type="submit" name="value" value="like" aria-pressed="{% if b.my_reaction == 1 %}true{% else %}false{% endif %}" title="{% if b.likers %}Liked by {{ b.likers|names }}{% else %}Agree{% endif %}">{% icon "thumb-up" %}<span data-count>{{ b.likes }}</span><span class="sr-only"> agree</span></button>
-            <button class="react-btn dislike" type="submit" name="value" value="dislike" aria-pressed="{% if b.my_reaction == -1 %}true{% else %}false{% endif %}" title="{% if b.dislikers %}Disliked by {{ b.dislikers|names }}{% else %}Disagree{% endif %}">{% icon "thumb-down" %}<span data-count>{{ b.dislikes }}</span><span class="sr-only"> disagree</span></button>
-          </form>
-          <a class="react-btn comment-btn" href="{% url 'matches:detail' match.pk %}#bet-{{ b.pk }}" data-thread-toggle="hthread-{{ b.pk }}" aria-controls="hthread-{{ b.pk }}" aria-expanded="false" title="Comments">{% icon "comment" %}<span data-comment-count>{{ b.thread|length }}</span><span class="sr-only"> comments</span></a>
-        </div>
+    <div class="hp-bet bet-wrap" id="bet-{{ b.pk }}"{% if forloop.counter > 3 %} data-extra hidden{% endif %}>
+      <div class="hp-bet-row">
+        <a class="avatar xs" href="{% url 'friends:profile' b.user.pk %}">{{ b.user.initial }}</a>
+        <span class="hp-who"><a class="user-link" href="{% url 'friends:profile' b.user.pk %}">{{ b.user.nickname }}</a>{% if b.comment %}<span class="hp-note">“{{ b.comment }}”</span>{% endif %}</span>
+        <b class="hp-score">{{ b.score }}</b>{% if b.points is not None %}<span class="tag pts-{{ b.points }}">+{{ b.points }}</span>{% endif %}
+        <form method="post" action="{% url 'matches:react' b.pk %}" class="reactions">
+          {% csrf_token %}
+          <button class="react-btn like" type="submit" name="value" value="like" aria-pressed="{% if b.my_reaction == 1 %}true{% else %}false{% endif %}" title="{% if b.likers %}Liked by {{ b.likers|names }}{% else %}Agree{% endif %}">{% icon "thumb-up" %}<span data-count>{{ b.likes }}</span><span class="sr-only"> agree</span></button>
+          <button class="react-btn dislike" type="submit" name="value" value="dislike" aria-pressed="{% if b.my_reaction == -1 %}true{% else %}false{% endif %}" title="{% if b.dislikers %}Disliked by {{ b.dislikers|names }}{% else %}Disagree{% endif %}">{% icon "thumb-down" %}<span data-count>{{ b.dislikes }}</span><span class="sr-only"> disagree</span></button>
+        </form>
+        <a class="react-btn comment-btn" href="{% url 'matches:detail' match.pk %}#bet-{{ b.pk }}" data-thread-toggle="hthread-{{ b.pk }}" aria-controls="hthread-{{ b.pk }}" aria-expanded="false" title="Comments">{% icon "comment" %}<span data-comment-count>{{ b.thread|length }}</span><span class="sr-only"> comments</span></a>
       </div>
-      <div class="thread" id="hthread-{{ b.pk }}" hidden>{% include "matches/_thread.html" with p=b %}</div>
+      {% if b.thread %}
+      {% with c=b.thread.0 %}
+      <div class="hp-preview"><b>{{ c.user.nickname }}</b> {{ c.text }}
+        {% if b.thread|length > 1 %}<a href="#" class="hp-more" data-thread-toggle="hthread-{{ b.pk }}">Show {{ b.thread|length|add:"-1" }} more</a>{% else %}<a href="#" class="hp-more" data-thread-toggle="hthread-{{ b.pk }}">Reply</a>{% endif %}</div>
+      {% endwith %}
+      {% endif %}
+      <div class="thread hp-thread" id="hthread-{{ b.pk }}" hidden>{% include "matches/_thread.html" with p=b %}</div>
     </div>
     {% empty %}
-    <div class="empty">No tips from your friends or groups yet.</div>
+    <div class="small muted">No tips from your friends or groups yet.</div>
     {% endfor %}
+    {% if bets|length > 3 %}<button type="button" class="hp-more hp-show-tips" data-show-extra>Show {{ bets|length|add:"-3" }} more tip{{ bets|length|add:"-3"|pluralize }}</button>{% endif %}
   </div>
 
   {% if watch_groups %}
-  <div class="label hp-label">Watching together</div>
-  {% include "matches/_watching.html" with idp="h" watch_next="/" %}
+  <div class="hp-sec hp-visits" data-watch>
+    <div class="hp-label">Watching together</div>
+    <div class="hp-row">
+      {% include "matches/_going_summary.html" %}
+      <form method="post" action="{% url 'communities:attend_match' match.pk %}" class="attend compact" data-attend>
+        {% csrf_token %}<input type="hidden" name="next" value="/">
+        <button class="attend-btn yes" type="submit" name="value" value="going" aria-pressed="{% if watch_mine is True %}true{% else %}false{% endif %}">{% icon "check" %}<span>I'm going</span></button>
+        <button class="attend-btn no" type="submit" name="value" value="not" aria-pressed="{% if watch_mine is False %}true{% else %}false{% endif %}">{% icon "x" %}<span>Can't make it</span></button>
+      </form>
+    </div>
+  </div>
   {% endif %}
 </div>

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Who's going · {{ match.home_team }} vs {{ match.away_team }}{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'matches:list' %}">{% icon "back" %}Home</a>
+<div class="page-head"><div>
+  <h1 class="tip-teams" style="font-size:20px">{% crest match.home_team %}{{ match.home_team }} – {% crest match.away_team %}{{ match.away_team }}</h1>
+  <div class="subtitle">{{ match.kickoff|date:"D j.n." }} {{ match.kickoff|time:"H:i" }} · people you know who are watching it</div>
+</div></div>
+{% if watch_mine is True %}<p class="small" style="margin:0 0 10px">{% icon "check" %} You said you're going.</p>{% endif %}
+<section class="section">
+  <div class="section-head"><h2>Going ({{ known_going|length }})</h2></div>
+  <div class="list">
+    {% for e in known_going %}
+    <div class="list-item"><span class="avatar">{{ e.user.initial }}</span>
+      <span class="grow">{% user_name e.user %}<span class="going-groups">{% for g in e.groups %}<span class="tag">{{ g }}</span>{% endfor %}</span></span></div>
+    {% empty %}<div class="empty">Nobody you know is going yet.</div>{% endfor %}
+  </div>
+</section>
+{% if known_not %}
+<section class="section">
+  <div class="section-head"><h2>Can't make it ({{ known_not|length }})</h2></div>
+  <div class="list">
+    {% for e in known_not %}
+    <div class="list-item"><span class="avatar">{{ e.user.initial }}</span>
+      <span class="grow">{% user_name e.user %}<span class="going-groups">{% for g in e.groups %}<span class="tag">{{ g }}</span>{% endfor %}</span></span></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

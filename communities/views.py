@@ -8,6 +8,7 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
+from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -318,8 +319,11 @@ def attend_match(request, match_id):
     match = get_object_or_404(Match, pk=match_id)
     mine = visits.answer(match, request.user, request.POST.get("value") == "going")
     if request.headers.get("X-Requested-With") == "fetch":
-        circles = visits.circles(match, request.user, with_friends=request.variant == "a")
-        return JsonResponse({"mine": mine, "groups": visits.as_json(circles)})
+        with_friends = request.variant == "a"
+        circles = visits.circles(match, request.user, with_friends=with_friends)
+        summary = render_to_string("matches/_going_summary.html",
+                                   {"match": match, **visits.summary(match, request.user, with_friends)}, request=request)
+        return JsonResponse({"mine": mine, "groups": visits.as_json(circles), "summary": summary})
     nxt = request.POST.get("next", "")
     if nxt.startswith("/") and not nxt.startswith("//"):
         return redirect(nxt)

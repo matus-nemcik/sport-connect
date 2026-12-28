@@ -189,6 +189,12 @@
           form.querySelector(".no").setAttribute("aria-pressed", res.mine === false ? "true" : "false");
           window.scChanged && window.scChanged(form);
           var watch = form.closest("[data-watch]");
+          var sum = watch && watch.querySelector("[data-going-summary]");
+          if (sum && res.summary) {  // Home panel: "N people you know are going"
+            var tmp = document.createElement("div"); tmp.innerHTML = res.summary.trim();
+            sum.replaceWith(tmp.firstElementChild);
+            return;
+          }
           if (watch && res.groups) {  // one answer, shown in every group (and friends)
             Object.keys(res.groups).forEach(function (id) {
               var row = watch.querySelector('[data-watch-group="' + id + '"]');
@@ -437,6 +443,14 @@
     var wrap = el.closest(".home-panel-wrap");
     if (wrap) refresh(wrap.previousElementSibling);
   };
+
+  // "Show N more tips" in a Home panel
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-show-extra]");
+    if (!b) return;
+    b.parentNode.querySelectorAll("[data-extra]").forEach(function (el) { el.hidden = false; });
+    b.remove();
+  });
 
   // FR6: share a match – the phone's share sheet, or copy the link on a computer.
   document.addEventListener("click", function (e) {

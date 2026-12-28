@@ -210,7 +210,18 @@ def home_panel(request, pk):
     _attach_social(bets + ([my_tip] if my_tip else []))
     return render(request, "matches/_home_panel.html", {
         "match": match, "my_tip": my_tip, "bets": bets, **_watch_groups(request, match),
+        **visits.summary(match, user, with_friends=True),
         "community": None,
+    })
+
+
+@login_required
+def going(request, pk):
+    """Who of the people I know is going to watch the match, and from which group I know them."""
+    match = get_object_or_404(Match.objects.select_related("league", "home_team", "away_team"), pk=pk)
+    return render(request, "matches/going.html", {
+        "match": match, **visits.summary(match, request.user, with_friends=request.variant == "a"),
+        "nav": "matches",
     })
 
 

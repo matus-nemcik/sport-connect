@@ -685,3 +685,21 @@ class Round3FixesTests(TestCase):
         order = [m.pk for _, leagues in r.context["days"] for _, ms in leagues for m in ms]
         self.assertEqual(order[0], busy.pk)
         self.assertContains(r, "friends-active")
+
+
+class GoingPageTests(TestCase):
+    def test_people_you_know_going_with_groups(self):
+        p = User.objects.create_user("p5@x.sk", "pw", nickname="Pavol")
+        t = User.objects.create_user("t5@x.sk", "pw", nickname="Tondo")
+        g = Community.objects.create(name="Pub", owner=p)
+        Membership.objects.create(community=g, user=p)
+        Membership.objects.create(community=g, user=t)
+        m = make_match(days=1)
+        from communities.models import Attendance
+        Attendance.objects.create(match=m, user=t, going=True)
+        self.client.force_login(p)
+        self.client.get(reverse("variant", args=["a"]))
+        r = self.client.get(reverse("matches:home_panel", args=[m.pk]))
+        self.assertContains(r, "1 person you know is going")
+        r = self.client.get(reverse("matches:going", args=[m.pk]))
+        self.assertEqual([(e.user.nickname, e.groups) for e in r.context["known_going"]], [("Tondo", ["Pub"])])

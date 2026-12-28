@@ -43,3 +43,24 @@ def circles(match, user, with_friends=False):
 def as_json(circles):
     return {str(c.pk): {"going": [u.nickname for u in c.going], "not": [u.nickname for u in c.not_going]}
             for c in circles}
+
+
+def known(match, user, with_friends=False):
+    """People I know (my groups, and friends in version A) who answered for the match,
+    each with where I know them from. Returns (going, not_going) lists of SimpleNamespace."""
+    circles_ = circles(match, user, with_friends)
+    people = {}
+    for c in circles_:
+        for kind, users in (("going", c.going), ("not", c.not_going)):
+            for u in users:
+                if u.pk == user.pk:
+                    continue
+                entry = people.setdefault(u.pk, SimpleNamespace(user=u, kind=kind, groups=[]))
+                entry.groups.append(c.name)
+    ordered = sorted(people.values(), key=lambda e: e.user.nickname.lower())
+    return [e for e in ordered if e.kind == "going"], [e for e in ordered if e.kind == "not"]
+
+
+def summary(match, user, with_friends=False):
+    going, not_going = known(match, user, with_friends)
+    return {"known_going": going, "known_not": not_going, "watch_mine": my_answer(match, user)}
