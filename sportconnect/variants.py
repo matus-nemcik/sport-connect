@@ -1,6 +1,6 @@
 """Two experimental directions of the app for round 3 testing, switchable at runtime.
 
-* ``off`` – the app as it was after round 2 (tag ``v2-round2`` on GitHub)
+* ``off`` – the app as it was after round 2 (branch ``round2-version`` on GitHub)
 * ``a``   – version A, social network (Home, Friends, profile privacy, sharing…)
 * ``b``   – version B, notifications (bell, notification centre, summaries…)
 

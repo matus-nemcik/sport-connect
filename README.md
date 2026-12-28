@@ -112,7 +112,7 @@ Aplikácia obsahuje tri režimy v jednom kóde (podrobne v `sportconnect/variant
 
 | Režim | Čo obsahuje |
 |---|---|
-| `off` | pôvodná aplikácia po 2. kole (rovnaká ako štítok `v2-round2` na GitHube) |
+| `off` | pôvodná aplikácia po 2. kole (rovnaká ako vetva `round2-version` na GitHube) |
 | `a` | verzia A – sociálna sieť: Home s rozbaľovaním zápasov, počty interakcií, aktivita priateľov, Friends, súkromie profilu, zdieľanie, zoskupenie podľa dňa |
 | `b` | verzia B – notifikácie: zvonček vpravo dole, centrum notifikácií, 6 farebných typov, červené bodky, súhrny, nastavenia v profile |
 
@@ -124,4 +124,4 @@ Voľba sa uloží do prehliadača (cookie) a platí aj po odhlásení. Aktuálny
 
 **Predvolený režim** pre všetkých návštevníkov: premenná `APP_VARIANT` (`off`, `a`, `b`) v nastaveniach služby na Render.
 
-**Návrat ku kódu pred 3. kolom:** `git checkout v2-round2`.
+**Návrat ku kódu pred 3. kolom:** `git checkout round2-version` (vetva so stavom kódu po 2. kole).
