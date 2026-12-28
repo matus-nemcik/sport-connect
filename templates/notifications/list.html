@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Notifications</h1>
+  {% if items %}<form method="post" action="{% url 'notifications:read_all' %}">{% csrf_token %}<button class="btn sm secondary" type="submit">{% icon "check" %}Mark all read</button></form>{% endif %}
+</div>
+<div class="legend small">
+  {% for key, info in kinds.items %}<span><span class="notif-dot c-{{ info.1 }}"></span>{{ info.0 }}</span>{% endfor %}
+</div>
+{% regroup items by is_today as groups %}
+{% for g in groups %}
+<div class="eyebrow" style="margin:16px 0 8px">{% if g.grouper %}Today{% else %}Earlier{% endif %}</div>
+<div class="list">
+  {% for n in g.list %}
+  <a class="list-item notif c-{{ n.color }}{% if not n.read_at %} unread{% endif %}" href="{% url 'notifications:open' n.pk %}">
+    <span class="notif-dot c-{{ n.color }}" aria-hidden="true"></span>
+    <span class="grow">{{ n.text }}<span class="small muted" style="display:block">{{ n.get_kind_display }} · {{ n.created_at|timesince }} ago</span></span>
+    {% if not n.read_at %}<span class="tag danger">New</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% empty %}
+<div class="card empty" style="margin-top:12px">{% icon "bell" %}<strong>No notifications yet</strong>Tip a match or join a group – we'll tell you when something happens.</div>
+{% endfor %}
+<p class="help" style="margin-top:14px">Choose which notifications you get in <a href="{% url 'profile' %}#notifications">Profile</a>.</p>
+{% endblock %}

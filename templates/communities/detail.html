@@ -53,7 +53,7 @@
     {% for ms in memberships %}
     <div class="list-item">
       <div class="avatar">{{ ms.user.initial }}</div>
-      <div class="grow"><strong>{{ ms.user.nickname }}</strong>
+      <div class="grow">{% user_name ms.user %}
         {% if ms.user == user %}<span class="tag">You</span>{% endif %}
         {% if ms.user_id == community.owner_id %}<span class="tag primary">Owner</span>{% endif %}
         {% if ms.user.location %}<div class="small muted">{{ ms.user.location }}</div>{% endif %}
@@ -67,7 +67,8 @@
     {% for inv in invitations %}
     <div class="list-item">
       <div class="avatar" style="background:#f1f2f6;color:var(--muted)">{% icon "mail" %}</div>
-      <div class="grow"><strong>{{ inv.email }}</strong><div class="small muted">Invited · joins after signing up</div></div>
+      <div class="grow"><strong>{% if inv.account %}{{ inv.account.nickname }}{% else %}{{ inv.email }}{% endif %}</strong>
+        <div class="small muted">{% if inv.account %}Invited · waiting to accept{% else %}Invited · joins after signing up{% endif %}</div></div>
       <form method="post" action="{% url 'communities:cancel_invitation' community.pk inv.pk %}">{% csrf_token %}
         <button class="link-btn small" type="submit">Cancel</button></form>
     </div>

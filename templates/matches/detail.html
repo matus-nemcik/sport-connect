@@ -12,6 +12,7 @@
   </div>
   <div class="hero-team"><div class="hero-crest"><a href="{% url 'matches:team' match.away_team.pk %}" aria-label="{{ match.away_team.name }} matches">{% crest match.away_team "xl" %}</a>{% fav_star "team" match.away_team match.away_fav %}</div><a class="hero-name" href="{% url 'matches:team' match.away_team.pk %}">{{ match.away_team.name }}</a></div>
 </div>
+{% if variant_a %}<div class="center" style="margin-top:10px"><button type="button" class="btn sm secondary" data-share data-title="{{ match.home_team }} vs {{ match.away_team }}" data-url="{{ match.get_absolute_url }}">{% icon "share" %}Share match</button></div>{% endif %}
 <div class="hero-meta small muted"><span class="hero-league">{{ match.league }}{% fav_star "league" match.league match.league_fav "sm" %}</span>{% if match.venue_display %}<span>· {{ match.venue_display }}</span>{% endif %}</div>
 
 <section class="section">
@@ -133,7 +134,7 @@
     <div class="bet-wrap" id="bet-{{ b.pk }}">
       <div class="list-item bet">
         <div class="avatar">{{ b.user.initial }}</div>
-        <div class="grow"><strong>{{ b.user.nickname }}</strong>{% if b.comment %}<div class="comment">“{{ b.comment }}”</div>{% endif %}</div>
+        <div class="grow">{% user_name b.user %}{% if b.comment %}<div class="comment">“{{ b.comment }}”</div>{% endif %}</div>
         <div class="bet-score">{{ b.score }}</div>
         <div class="bet-actions">
           <form method="post" action="{% url 'matches:react' b.pk %}" class="reactions">

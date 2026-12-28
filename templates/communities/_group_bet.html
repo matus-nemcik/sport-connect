@@ -7,7 +7,7 @@
       <div class="bet-wrap" id="bet-{{ p.pk }}">
         <div class="list-item bet">
           <div class="avatar">{{ p.user.initial }}</div>
-          <div class="grow"><strong>{{ p.user.nickname }}</strong>{% if p.user == user %} <span class="tag">You</span>{% endif %}
+          <div class="grow">{% user_name p.user %}{% if p.user == user %} <span class="tag">You</span>{% endif %}
             {% if p.comment %}<div class="comment">“{{ p.comment }}”</div>{% endif %}</div>
           <div class="bet-score">{{ p.score }}</div>
           {% if p.points is not None %}<span class="tag pts-{{ p.points }}">+{{ p.points }}</span>{% elif not m.is_open %}<span class="tag pts-pending">waiting</span>{% endif %}

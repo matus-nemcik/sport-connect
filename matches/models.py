@@ -93,14 +93,23 @@ class Match(models.Model):
         """Award points for every tip on a finished match (FR4). Idempotent."""
         if self.status != self.FINISHED or not self.has_result:
             return 0
+        from notifications.events import notify_evaluation, rank_snapshot
+
         with transaction.atomic():
-            preds = list(self.predictions.select_for_update())
+            preds = list(self.predictions.select_for_update().select_related("user"))
+            changed = []
             for p in preds:
-                p.points = points_for(p.home_score, p.away_score, self.home_score, self.away_score)
+                new = points_for(p.home_score, p.away_score, self.home_score, self.away_score)
+                if p.points != new:
+                    changed.append(p)
+                p.points = new
+            before = rank_snapshot([p.user_id for p in changed]) if changed else {}
             Prediction.objects.bulk_update(preds, ["points"])
             if not self.evaluated:
                 self.evaluated = True
                 Match.objects.filter(pk=self.pk).update(evaluated=True)
+            if changed:
+                notify_evaluation(self, changed, before)  # version B: results + ranking changes
         return len(preds)
 
 

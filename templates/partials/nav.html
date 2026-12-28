@@ -1,0 +1,17 @@
+{% load ui %}
+<nav class="nav" aria-label="Main">
+  <span class="brand">Sport<span>Connect</span></span>
+  {% if variant_a %}
+  <a href="{% url 'matches:list' %}" {% if nav == 'matches' %}aria-current="page"{% endif %}>{% icon "home" %}Home</a>
+  <a href="{% url 'matches:my_bets' %}" {% if nav == 'bets' %}aria-current="page"{% endif %}>{% icon "ticket" %}My bets</a>
+  <a href="{% url 'communities:list' %}" {% if nav == 'groups' %}aria-current="page"{% endif %}><span class="nav-icon">{% icon "users" %}{% if pending_invites %}<span class="dot" aria-label="new"></span>{% endif %}</span>Groups</a>
+  <a href="{% url 'friends:list' %}" {% if nav == 'friends' %}aria-current="page"{% endif %}><span class="nav-icon">{% icon "friends" %}{% if friend_requests %}<span class="dot" aria-label="new"></span>{% endif %}</span>Friends</a>
+  <a href="{% url 'profile' %}" {% if nav == 'profile' %}aria-current="page"{% endif %}>{% icon "user" %}Profile</a>
+  {% else %}
+  <a href="{% url 'matches:list' %}" {% if nav == 'matches' %}aria-current="page"{% endif %}><span class="nav-icon">{% icon "ball" %}{% if unread.matches %}<span class="dot" aria-label="new"></span>{% endif %}</span>Matches</a>
+  <a href="{% url 'matches:my_bets' %}" {% if nav == 'bets' %}aria-current="page"{% endif %}><span class="nav-icon">{% icon "ticket" %}{% if unread.bets %}<span class="dot" aria-label="new"></span>{% endif %}</span>My bets</a>
+  <a href="{% url 'communities:list' %}" {% if nav == 'groups' %}aria-current="page"{% endif %}><span class="nav-icon">{% icon "users" %}{% if unread.groups or pending_invites %}<span class="dot" aria-label="new"></span>{% endif %}</span>Groups</a>
+  <a href="{% url 'ranking' %}" {% if nav == 'ranking' %}aria-current="page"{% endif %}>{% icon "trophy" %}Ranking</a>
+  <a href="{% url 'profile' %}" {% if nav == 'profile' %}aria-current="page"{% endif %}><span class="nav-icon">{% icon "user" %}{% if unread.profile %}<span class="dot" aria-label="new"></span>{% endif %}</span>Profile</a>
+  {% endif %}
+</nav>

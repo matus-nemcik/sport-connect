@@ -20,6 +20,8 @@ from matches.views import _attach_social as attach_social
 
 from .models import Attendance, Community, Invitation, Membership
 from .ranking import community_ranking
+from notifications.events import notify_group_invite, notify_member_joined
+from sportconnect.variants import needs_accept
 
 PRIVACY_CHOICES = [("private", "Private"), ("public", "Public")]
 
@@ -64,18 +66,26 @@ class InviteForm(forms.Form):
     email = forms.EmailField(label="Friend's email", widget=forms.EmailInput(attrs={"placeholder": "friend@email.com"}))
 
 
-def invite(community, email, invited_by):
-    """Add an existing user directly; remember the e-mail for people without an account.
+def invite(community, email, invited_by, needs_accept=False):
+    """Add an existing user directly (original version) or send them an invitation to accept
+    (versions A and B); remember the e-mail for people without an account.
 
-    Returns (status, user) where status is 'added', 'already', 'invited' or 'self'.
+    Returns (status, user): 'added', 'pending', 'already', 'invited' or 'self'.
     """
     email = email.lower()
     user = User.objects.filter(email__iexact=email).first()
     if user:
         if user == invited_by:
             return "self", user
-        _, created = Membership.objects.get_or_create(community=community, user=user)
-        return ("added" if created else "already"), user
+        if community.has_member(user):
+            return "already", user
+        if needs_accept:
+            Invitation.objects.get_or_create(community=community, email=user.email.lower(),
+                                             defaults={"invited_by": invited_by})
+            notify_group_invite(user, community, invited_by)
+            return "pending", user
+        Membership.objects.create(community=community, user=user)
+        return "added", user
     Invitation.objects.get_or_create(community=community, email=email, defaults={"invited_by": invited_by})
     return "invited", None
 
@@ -110,9 +120,29 @@ def community_list(request):
               .annotate(n=Count("memberships", distinct=True)))
     if q:
         public = public.filter(name__icontains=q)
+    invitations = (Invitation.objects.filter(email__iexact=request.user.email)
+                   .select_related("community", "invited_by").annotate(n=Count("community__memberships", distinct=True)))
     return render(request, "communities/list.html", {
         "mine": mine, "public": public.order_by("-n", "name")[:20], "q": q, "nav": "groups",
+        "invitations": invitations,
     })
+
+
+@login_required
+@require_POST
+def answer_invitation(request, inv_id):
+    """Accept or decline an invitation to a group (versions A and B)."""
+    inv = get_object_or_404(Invitation, pk=inv_id, email__iexact=request.user.email)
+    community = inv.community
+    if request.POST.get("answer") == "accept":
+        Membership.objects.get_or_create(community=community, user=request.user)
+        inv.delete()
+        notify_member_joined(community, request.user)
+        messages.success(request, f"You joined “{community.name}”")
+        return redirect("communities:rankings", pk=community.pk)
+    inv.delete()
+    messages.info(request, f"Invitation to “{community.name}” declined")
+    return redirect("communities:list")
 
 
 @login_required
@@ -129,12 +159,16 @@ def community_create(request):
             community.owner = request.user
             community.save()
             Membership.objects.create(community=community, user=request.user)
-            results = [invite(community, e, request.user) for e in form.cleaned_data["invite_emails"]]
+            results = [invite(community, e, request.user, needs_accept(request))
+                       for e in form.cleaned_data["invite_emails"]]
         added = [u.nickname for status, u in results if status == "added"]
+        pending = [u.nickname for status, u in results if status == "pending"]
         invited = [e for e, (status, _) in zip(form.cleaned_data["invite_emails"], results) if status == "invited"]
         msg = f"Group “{community.name}” created"
         if added:
             msg += ". Added: " + ", ".join(added)
+        if pending:
+            msg += ". Invitation sent to: " + ", ".join(pending) + " (they join after accepting)"
         if invited:
             msg += ". Invited (no account yet): " + ", ".join(invited)
         messages.success(request, msg)
@@ -150,7 +184,11 @@ def community_detail(request, pk, tab="rankings"):
 
     if tab == "members":
         ctx["memberships"] = community.memberships.select_related("user").order_by("joined_at")
-        ctx["invitations"] = community.invitations.all() if ctx["is_owner"] else []
+        invs = list(community.invitations.all()) if ctx["is_owner"] else []
+        accounts = {u.email.lower(): u for u in User.objects.filter(email__in=[i.email for i in invs])}
+        for i in invs:
+            i.account = accounts.get(i.email.lower())
+        ctx["invitations"] = invs
         ctx["invite_form"] = InviteForm()
         ctx["show_invite"] = request.GET.get("invite") == "1"
         ctx["unknown_email"] = request.GET.get("unknown", "")
@@ -289,14 +327,15 @@ def invite_member(request, pk):
         email = form.cleaned_data["email"]
         return redirect(reverse("communities:members", args=[pk]) + f"?invite=1&unknown={quote(email)}#invite")
     if form.is_valid():
-        status, user = invite(community, form.cleaned_data["email"], request.user)
+        status, user = invite(community, form.cleaned_data["email"], request.user, needs_accept(request))
         text = {
             "added": f"{user} added to the group" if user else "",
+            "pending": f"Invitation sent to {user}. They join after accepting it." if user else "",
             "already": f"{user} is already a member",
             "invited": f"Invitation saved. {form.cleaned_data['email']} joins after signing up.",
             "self": "You are already a member",
         }[status]
-        (messages.success if status in ("added", "invited") else messages.info)(request, text)
+        (messages.success if status in ("added", "pending", "invited") else messages.info)(request, text)
     else:
         messages.error(request, "Enter a valid email address.")
         return redirect(reverse("communities:members", args=[pk]) + "?invite=1")

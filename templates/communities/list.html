@@ -7,6 +7,26 @@
   <a class="btn new-group" href="{% url 'communities:create' %}">{% icon "plus" %}New group</a>
 </div>
 
+{% if invitations %}
+<section class="invites" aria-labelledby="inv-head">
+  <div class="section-head"><h2 id="inv-head">Invitations</h2><span class="tag danger">{{ invitations|length }} new</span></div>
+  <div class="list" style="margin-bottom:18px">
+    {% for inv in invitations %}
+    <div class="list-item invite-item">
+      <div class="avatar">{{ inv.community.name|slice:":1"|upper }}</div>
+      <div class="grow"><strong>{{ inv.community.name }}</strong>
+        <div class="small muted">{% if inv.invited_by %}{{ inv.invited_by.nickname }} invited you · {% endif %}{{ inv.n }} member{{ inv.n|pluralize }}</div></div>
+      <form method="post" action="{% url 'communities:answer_invitation' inv.pk %}" class="row" style="gap:6px">
+        {% csrf_token %}
+        <button class="btn sm" name="answer" value="accept" type="submit">Join</button>
+        <button class="btn sm secondary" name="answer" value="decline" type="submit">Decline</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <div class="list">
   {% for c in mine %}
   <a class="list-item" href="{% url 'communities:detail' c.pk %}">

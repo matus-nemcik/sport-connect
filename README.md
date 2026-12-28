@@ -104,3 +104,24 @@ bezplatná databáza na Render po 30 dňoch expiruje).
 Bezplatná služba na Render sa po 15 minútach bez návštevy uspí a prvé načítanie potom trvá asi minútu.
 
 Každý push do vetvy `main` na GitHube Render nasadí automaticky; dáta v databáze na Neone pritom zostávajú.
+
+
+## 3. kolo: verzia A a verzia B
+
+Aplikácia obsahuje tri režimy v jednom kóde (podrobne v `sportconnect/variants.py`):
+
+| Režim | Čo obsahuje |
+|---|---|
+| `off` | pôvodná aplikácia po 2. kole (rovnaká ako štítok `v2-round2` na GitHube) |
+| `a` | verzia A – sociálna sieť: Home s rozbaľovaním zápasov, počty interakcií, aktivita priateľov, Friends, súkromie profilu, zdieľanie, zoskupenie podľa dňa |
+| `b` | verzia B – notifikácie: zvonček vpravo dole, centrum notifikácií, 6 farebných typov, červené bodky, súhrny, nastavenia v profile |
+
+Pozvánky do skupiny treba vo verziách A aj B prijať (Groups → Invitations), v pôvodnej verzii sa člen pridá hneď.
+
+**Prepínanie (moderátor):** na testovacom telefóne otvoriť `/variant/a/`, `/variant/b/` alebo `/variant/off/`.
+Voľba sa uloží do prehliadača (cookie) a platí aj po odhlásení. Aktuálny režim ukazuje malý štítok A/B v ľavom hornom rohu,
+ťuknutím naň sa prepne späť na pôvodnú verziu.
+
+**Predvolený režim** pre všetkých návštevníkov: premenná `APP_VARIANT` (`off`, `a`, `b`) v nastaveniach služby na Render.
+
+**Návrat ku kódu pred 3. kolom:** `git checkout v2-round2`.

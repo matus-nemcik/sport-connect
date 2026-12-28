@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Friends{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Friends</h1></div>
+<div class="friend-actions">
+  <a class="btn {% if tab == 'add' %}{% else %}secondary{% endif %}" href="?tab=add">{% icon "user-plus" %}Add friends</a>
+  <a class="btn {% if tab == 'requests' %}{% else %}secondary{% endif %}" href="?tab=requests"><span class="nav-icon">{% icon "inbox" %}{% if requests_in %}<span class="dot"></span>{% endif %}</span>Requests{% if requests_in %} ({{ requests_in|length }}){% endif %}</a>
+</div>
+
+{% if tab == 'add' %}
+<form method="get" class="search" role="search" style="margin:14px 0 10px">{% icon "search" %}
+  <input type="hidden" name="tab" value="add">
+  <label class="sr-only" for="fq">Find people</label>
+  <input type="search" id="fq" name="q" value="{{ q }}" placeholder="Nickname or email" autofocus enterkeyhint="search">
+</form>
+{% if q %}
+<div class="list">
+  {% for r in results %}
+  <div class="list-item">
+    <a class="avatar" href="{% url 'friends:profile' r.pk %}">{{ r.initial }}</a>
+    <div class="grow"><a class="user-link" href="{% url 'friends:profile' r.pk %}"><strong>{{ r.nickname }}</strong></a>{% if r.location %}<div class="small muted">{{ r.location }}</div>{% endif %}</div>
+    {% if r.rel == 'friends' %}<span class="tag success">Friends</span>
+    {% elif r.rel == 'sent' %}<span class="tag">Request sent</span>
+    {% else %}
+    <form method="post" action="{% url 'friends:request' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn sm" type="submit">{% if r.rel == 'received' %}Accept{% else %}{% icon "user-plus" %}Add{% endif %}</button></form>
+    {% endif %}
+  </div>
+  {% empty %}<div class="empty">Nobody found for “{{ q }}”.</div>{% endfor %}
+</div>
+{% else %}<p class="small muted">Type at least 2 characters of a nickname, or a whole email.</p>{% endif %}
+
+{% elif tab == 'requests' %}
+<section class="section">
+  <div class="section-head"><h2>Friend requests</h2></div>
+  <div class="list">
+    {% for fr in requests_in %}
+    <div class="list-item">
+      <a class="avatar" href="{% url 'friends:profile' fr.from_user.pk %}">{{ fr.from_user.initial }}</a>
+      <div class="grow"><a class="user-link" href="{% url 'friends:profile' fr.from_user.pk %}"><strong>{{ fr.from_user.nickname }}</strong></a><div class="small muted">wants to be your friend</div></div>
+      <form method="post" action="{% url 'friends:answer' fr.pk %}" class="row" style="gap:6px">{% csrf_token %}
+        <button class="btn sm" name="answer" value="accept" type="submit">Accept</button>
+        <button class="btn sm secondary" name="answer" value="decline" type="submit">Decline</button></form>
+    </div>
+    {% empty %}<div class="empty">No new friend requests.</div>{% endfor %}
+  </div>
+</section>
+{% if requests_out %}
+<section class="section">
+  <div class="section-head"><h2>Sent</h2></div>
+  <div class="list">{% for fr in requests_out %}
+    <div class="list-item"><span class="avatar">{{ fr.to_user.initial }}</span><div class="grow"><strong>{{ fr.to_user.nickname }}</strong><div class="small muted">waiting for an answer</div></div>
+      <form method="post" action="{% url 'friends:remove' fr.to_user.pk %}">{% csrf_token %}<input type="hidden" name="next" value="/friends/?tab=requests"><button class="link-btn small" type="submit">Cancel</button></form></div>
+  {% endfor %}</div>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="section">
+  <div class="section-head"><h2>My friends</h2><span class="small muted">{{ friends|length }}</span></div>
+  <div class="list">
+    {% for f in friends %}
+    <a class="list-item" href="{% url 'friends:profile' f.pk %}">
+      <span class="avatar">{{ f.initial }}</span>
+      <span class="grow"><strong>{{ f.nickname }}</strong><span class="small muted" style="display:block">{{ f.s.tips|default:0 }} tips · {{ f.s.success_rate|default:0 }}% success</span></span>
+      <span class="points">{{ f.s.points|default:0 }}<small>pts</small></span>{% icon "chevron" %}
+    </a>
+    {% empty %}<div class="empty"><strong>No friends yet</strong>Use “Add friends” to find people by nickname or email.</div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

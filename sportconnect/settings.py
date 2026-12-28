@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     "accounts",
     "matches",
     "communities",
+    "friends",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -55,6 +57,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "sportconnect.variants.VariantMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -71,6 +74,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "sportconnect.context_processors.footer",
+                "sportconnect.variants.context",
+                "notifications.context.badges",
             ],
         },
     },
@@ -157,3 +162,7 @@ import sys  # noqa: E402
 
 if len(sys.argv) > 1 and sys.argv[1] == "test":
     FOOTBALL_SYNC_ON_REQUEST = False
+
+# --- Round 3: version A (social network) / version B (notifications) ---------
+# off = original app, a = version A, b = version B. Moderators switch with /variant/<x>/.
+APP_VARIANT = os.environ.get("APP_VARIANT", "off").lower()

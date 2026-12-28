@@ -12,7 +12,8 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233f37e0'/><circle cx='16' cy='16' r='8' fill='none' stroke='white' stroke-width='2.5'/></svg>">
 </head>
 <body>
-<div class="app {% if user.is_authenticated %}with-nav{% endif %}">
+<div class="app {% if user.is_authenticated %}with-nav{% endif %} variant-{{ variant }}">
+  {% if variant != "off" %}<a class="variant-badge" href="{% url 'variant' 'off' %}" title="{{ variant_label }} – tap to switch back to the original">{{ variant|upper }}</a>{% endif %}
   {% if messages %}
   <div class="toasts" role="status" aria-live="polite">
     {% for m in messages %}
@@ -26,14 +27,13 @@
   {% block body %}
   <main class="main"><div class="page">{% block content %}{% endblock %}</div>{% include "partials/footer.html" %}</main>
   {% if user.is_authenticated %}
-  <nav class="nav" aria-label="Main">
-    <span class="brand">Sport<span>Connect</span></span>
-    <a href="{% url 'matches:list' %}" {% if nav == 'matches' %}aria-current="page"{% endif %}>{% icon "ball" %}Matches</a>
-    <a href="{% url 'matches:my_bets' %}" {% if nav == 'bets' %}aria-current="page"{% endif %}>{% icon "ticket" %}My bets</a>
-    <a href="{% url 'communities:list' %}" {% if nav == 'groups' %}aria-current="page"{% endif %}>{% icon "users" %}Groups</a>
-    <a href="{% url 'ranking' %}" {% if nav == 'ranking' %}aria-current="page"{% endif %}>{% icon "trophy" %}Ranking</a>
-    <a href="{% url 'profile' %}" {% if nav == 'profile' %}aria-current="page"{% endif %}>{% icon "user" %}Profile</a>
-  </nav>
+  {% include "partials/nav.html" %}
+  {% if variant_b and bell_enabled and nav != 'notifications' %}
+  <a class="bell{% if not unread_total %} quiet{% endif %}" href="{% url 'notifications:list' %}"
+     aria-label="Notifications{% if unread_total %}, {{ unread_total }} new{% endif %}">
+    {% icon "bell" %}{% if unread_total %}<span class="dot"></span>{% endif %}
+  </a>
+  {% endif %}
   {% endif %}
   {% endblock %}
 </div>

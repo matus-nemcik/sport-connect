@@ -5,6 +5,12 @@ from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from communities.signals import accept_all_invitations
+from sportconnect.variants import needs_accept
+
+from accounts.models import User
+from notifications.models import KINDS
+
 from .forms import LoginForm, ProfileForm, RegisterForm
 
 
@@ -20,6 +26,8 @@ def register(request):
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        if not needs_accept(request):
+            accept_all_invitations(user)  # versions A/B: the user accepts them in Groups
         login(request, user)
         messages.success(request, f"Welcome to SportConnect, {user.nickname}!")
         return redirect("matches:list")
@@ -40,6 +48,9 @@ def profile(request):
         "editing": request.method == "POST" or request.GET.get("edit") == "1",
         "fav_leagues": user.favorite_leagues.all(),
         "fav_teams": user.favorite_teams.all(),
+        "visibility_choices": User.VISIBILITY,
+        "notification_kinds": list(KINDS.items()),
+        "notifications_off": getattr(getattr(user, "notification_prefs", None), "off", []),
         "nav": "profile",
     })
 
@@ -56,3 +67,15 @@ def delete_account(request):
     user.delete()
     messages.success(request, "Your account and all its data were deleted.")
     return redirect("login")
+
+
+@login_required
+@require_POST
+def profile_visibility(request):
+    """Version A, FR4: private / friends only / public."""
+    value = request.POST.get("visibility")
+    if value in dict(User.VISIBILITY):
+        request.user.profile_visibility = value
+        request.user.save(update_fields=["profile_visibility"])
+        messages.success(request, "Profile visibility saved")
+    return redirect("/profile/#visibility")

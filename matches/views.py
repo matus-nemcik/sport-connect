@@ -13,6 +13,10 @@ from django.views.decorators.http import require_POST
 
 from communities.models import Attendance, Community
 
+from notifications.events import notify_tip_interaction
+
+from sportconnect.variants import only
+
 from .cards import annotate_cards, chip_context, chip_filter
 from .football_data import sync_if_stale
 from .models import BetComment, League, Match, Prediction, Reaction, Team
@@ -100,12 +104,94 @@ def match_list(request):
               groupby(sorted(matches, key=league_key), key=lambda m: m.league)]
 
     leagues = League.objects.filter(matches__in=_visible_matches(tab)).distinct()
+    if request.variant == "a":
+        return _home(request, matches, fav_league_ids, {
+            "tab": tab, "q": q, "league_code": league_code, "leagues": leagues,
+            "when": when, "untipped": untipped, "when_choices": WHEN_CHOICES,
+            "active_filters": sum(map(bool, (league_code, when, untipped))),
+            "has_favorites": bool(fav_league_ids or fav_team_names), "nav": "matches",
+        })
     return render(request, "matches/list.html", {
         "groups": groups, "favorites": favorites, "fav_league_ids": fav_league_ids,
         "tab": tab, "q": q, "league_code": league_code, "leagues": leagues,
         "when": when, "untipped": untipped, "when_choices": WHEN_CHOICES,
         "active_filters": sum(map(bool, (league_code, when, untipped))),
         "has_favorites": bool(fav_league_ids or fav_team_names), "nav": "matches",
+    })
+
+
+def _interactions(matches, user):
+    """Version A, FR2: how many people tipped, commented and are going, and what my friends did."""
+    from friends.models import friend_ids
+
+    ids = [m.pk for m in matches]
+    friends = friend_ids(user)
+    tips = dict(Prediction.objects.filter(match__in=ids).values_list("match").annotate(n=Count("pk")))
+    comments = dict(BetComment.objects.filter(prediction__match__in=ids).values_list("prediction__match").annotate(n=Count("pk")))
+    going = dict(Attendance.objects.filter(match__in=ids, going=True).values_list("match")
+                 .annotate(n=Count("user", distinct=True)))
+    activity = {}
+    if friends:
+        rows = list(Prediction.objects.filter(match__in=ids, user__in=friends).values_list("match", "user__nickname"))
+        rows += list(BetComment.objects.filter(prediction__match__in=ids, user__in=friends).values_list("prediction__match", "user__nickname"))
+        rows += list(Attendance.objects.filter(match__in=ids, user__in=friends, going=True).values_list("match", "user__nickname"))
+        for mid, nick in rows:
+            activity.setdefault(mid, []).append(nick)
+    for m in matches:
+        m.n_tips, m.n_comments, m.n_going = tips.get(m.pk, 0), comments.get(m.pk, 0), going.get(m.pk, 0)
+        acts = activity.get(m.pk, [])
+        m.friend_score = len(acts)
+        m.friend_names = sorted(set(acts))
+    return matches
+
+
+def _home(request, matches, fav_league_ids, ctx):
+    """Version A, FR1 + FR7: Home – by day first, then league; inside a league the matches
+    with the most activity of friends come first. A tap unrolls the match in place."""
+    _interactions(matches, request.user)
+    desc = ctx["tab"] == "closed"
+
+    def day(m):
+        return timezone.localtime(m.kickoff).date()
+
+    days = []
+    for d, items in groupby(sorted(matches, key=lambda m: (day(m), m.kickoff), reverse=desc), key=day):
+        items = list(items)
+        leagues = []
+        for league, ms in groupby(sorted(items, key=lambda m: (m.league_id not in fav_league_ids, m.league.order, m.league.name)),
+                                  key=lambda m: m.league):
+            ms = sorted(ms, key=lambda m: (-m.friend_score, m.kickoff))
+            leagues.append((league, ms))
+        days.append((d, leagues))
+    return render(request, "matches/home.html", {**ctx, "days": days, "fav_league_ids": fav_league_ids})
+
+
+@login_required
+@only("a")
+def home_panel(request, pk):
+    """The part that unrolls under a match on Home: my tip, tips of my groups and friends, visits."""
+    from friends.models import friend_ids
+
+    match = get_object_or_404(Match.objects.select_related("league", "home_team", "away_team"), pk=pk)
+    user = request.user
+    my_tip = Prediction.objects.filter(user=user, match=match).first()
+    communities = list(user.communities.all())
+    people = set(friend_ids(user))
+    for c in communities:
+        if not c.is_global:
+            people.update(c.members.values_list("pk", flat=True))
+    people.discard(user.pk)
+    bets = list(Prediction.objects.filter(match=match, user__in=people).select_related("user")
+                .annotate(likes=Count("reactions", filter=Q(reactions__value=Reaction.LIKE)),
+                          dislikes=Count("reactions", filter=Q(reactions__value=Reaction.DISLIKE)))
+                .order_by("user__nickname"))
+    mine = {r.prediction_id: r.value for r in Reaction.objects.filter(user=user, prediction__in=bets)}
+    for b in bets:
+        b.my_reaction = mine.get(b.pk)
+    _attach_social(bets + ([my_tip] if my_tip else []))
+    return render(request, "matches/_home_panel.html", {
+        "match": match, "my_tip": my_tip, "bets": bets, "watch_groups": _watch_groups(match, user, communities),
+        "community": None,
     })
 
 
@@ -233,6 +319,7 @@ def react(request, pk):
         existing.delete()  # clicking the same reaction again removes it
     else:
         Reaction.objects.update_or_create(prediction=prediction, user=request.user, defaults={"value": value})
+        notify_tip_interaction(prediction, request.user, "like" if value == Reaction.LIKE else "dislike")
     if request.headers.get("X-Requested-With") == "fetch":
         # Background request from app.js: the page is not reloaded, so an unsaved tip stays.
         counts = prediction.reactions.aggregate(
@@ -259,6 +346,7 @@ def comment(request, pk):
             return JsonResponse({"error": "Write something first."}, status=400)
         return _back_to_match(prediction, request.POST, f"#bet-{pk}", thread=pk)
     c = BetComment.objects.create(prediction=prediction, user=request.user, text=text)
+    notify_tip_interaction(prediction, request.user, "comment", text)
     if is_fetch:
         return JsonResponse({
             "id": c.pk, "nickname": request.user.nickname, "initial": request.user.initial, "text": c.text,

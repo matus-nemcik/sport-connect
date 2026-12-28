@@ -6,6 +6,7 @@ app_name = "matches"
 urlpatterns = [
     path("", views.match_list, name="list"),
     path("<int:pk>/", views.match_detail, name="detail"),
+    path("<int:pk>/panel/", views.home_panel, name="home_panel"),
     path("tips/<int:pk>/react/", views.react, name="react"),
     path("tips/<int:pk>/comment/", views.comment, name="comment"),
     path("my-bets/", views.my_bets, name="my_bets"),

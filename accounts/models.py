@@ -35,6 +35,9 @@ class User(AbstractUser):
     location = models.CharField(max_length=80, blank=True)
     favorite_leagues = models.ManyToManyField("matches.League", blank=True, related_name="fans")
     favorite_teams = models.ManyToManyField("matches.Team", blank=True, related_name="fans")
+    # Version A: who can see my statistics and tip history
+    VISIBILITY = [("private", "Private"), ("friends", "Friends only"), ("public", "Public")]
+    profile_visibility = models.CharField(max_length=8, choices=VISIBILITY, default="friends")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

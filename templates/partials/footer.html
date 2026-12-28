@@ -2,10 +2,11 @@
 <footer class="site-footer">
   {% if user.is_authenticated %}
   <nav class="footer-nav" aria-label="Footer">
-    <a href="{% url 'matches:list' %}">Matches</a>
+    <a href="{% url 'matches:list' %}">{% if variant_a %}Home{% else %}Matches{% endif %}</a>
     <a href="{% url 'matches:my_bets' %}">My bets</a>
     <a href="{% url 'communities:list' %}">Groups</a>
-    <a href="{% url 'ranking' %}">Ranking</a>
+    {% if variant_a %}<a href="{% url 'friends:list' %}">Friends</a>{% else %}<a href="{% url 'ranking' %}">Ranking</a>{% endif %}
+    {% if variant_b %}<a href="{% url 'notifications:list' %}">Notifications</a>{% endif %}
     <a href="{% url 'profile' %}">Profile</a>
     <a href="{% url 'privacy' %}">Privacy &amp; Terms</a>
   </nav>

@@ -1,4 +1,5 @@
 from django import template
+from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
@@ -28,6 +29,12 @@ _PATHS = {
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     "comment": '<path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v8a2.5 2.5 0 01-2.5 2.5H10l-4.5 4v-4h-1A.5.5 0 014 15.5z"/><circle cx="8.5" cy="9.5" r=".6" fill="currentColor"/><circle cx="12" cy="9.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="9.5" r=".6" fill="currentColor"/>',
     "sliders": '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    "home": '<path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 01-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 014 19.5z"/>',
+    "friends": '<circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9" r="3"/><path d="M2.5 19c.6-3 2.8-4.6 5.5-4.6 1.6 0 3 .5 4 1.5M12 19c.6-3 2.4-4.6 4.5-4.6s4.4 1.6 5 4.6"/>',
+    "bell": '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/>',
+    "share": '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4M8.2 13.2l7.6 4"/>',
+    "user-plus": '<circle cx="10" cy="8" r="4"/><path d="M3 21c.9-4 3.7-6.2 7-6.2 1.4 0 2.7.4 3.8 1.1M19 14v6M16 17h6"/>',
+    "inbox": '<path d="M3 13l2.5-8h13L21 13v6a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 19z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
     "x": '<path d="M6 6l12 12M18 6L6 18"/>',
     "send": '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
     "calendar": '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -58,6 +65,15 @@ def fav_star(context, kind, obj, is_fav, size=""):
         "kind": kind, "obj": obj, "is_fav": bool(is_fav), "size": size, "label": label,
         "next": context["request"].get_full_path(), "csrf_token": context.get("csrf_token"),
     }
+
+
+@register.simple_tag(takes_context=True)
+def user_name(context, u):
+    """Nickname; in version A it opens the user's profile (FR4)."""
+    request = context.get("request")
+    if request is not None and getattr(request, "variant", "off") == "a":
+        return format_html('<a class="user-link" href="{}"><strong>{}</strong></a>', reverse("friends:profile", args=[u.pk]), u.nickname)
+    return format_html("<strong>{}</strong>", u.nickname)
 
 
 @register.filter

@@ -513,3 +513,122 @@ class Round2ChangesTests(TestCase):
         self.assertEqual((p.likes, p.my_reaction, [c.text for c in p.thread]), (1, 1, ["Nice one"]))
         self.assertContains(r, reverse("matches:react", args=[tip.pk]))
         self.assertContains(r, reverse("matches:comment", args=[tip.pk]))
+
+
+class VariantTests(TestCase):
+    """Round 3: original / version A (social network) / version B (notifications)."""
+
+    def setUp(self):
+        self.p = User.objects.create_user("p3@x.sk", "pw", nickname="Pavol")
+        self.t = User.objects.create_user("t3@x.sk", "pw", nickname="Tondo")
+        self.m = make_match(days=1)
+        self.client.force_login(self.p)
+
+    def use(self, v):
+        self.client.get(reverse("variant", args=[v]))
+
+    def test_switching_and_nav(self):
+        r = self.client.get(reverse("matches:list"))
+        self.assertTemplateUsed(r, "matches/list.html")
+        self.assertNotContains(r, "variant-badge")
+        self.use("a")
+        r = self.client.get(reverse("matches:list"))
+        self.assertTemplateUsed(r, "matches/home.html")
+        self.assertContains(r, ">Home</a>".replace("</a>", ""), html=False)
+        self.assertContains(r, reverse("friends:list"))
+        self.use("b")
+        r = self.client.get(reverse("matches:list"))
+        self.assertTemplateUsed(r, "matches/list.html")
+        self.assertContains(r, 'class="bell')
+        self.use("off")
+        self.assertEqual(self.client.get(reverse("friends:list")).status_code, 404)
+        self.assertEqual(self.client.get(reverse("notifications:list")).status_code, 404)
+
+    def test_invitations_need_accept_in_a_and_b(self):
+        g = Community.objects.create(name="G", owner=self.t)
+        Membership.objects.create(community=g, user=self.t)
+        self.client.force_login(self.t)
+        self.use("b")
+        self.client.post(reverse("communities:invite", args=[g.pk]), {"email": "p3@x.sk"})
+        self.assertFalse(g.has_member(self.p))
+        self.client.force_login(self.p)
+        r = self.client.get(reverse("communities:list"))
+        self.assertContains(r, "Invitations")
+        inv = Invitation.objects.get(community=g)
+        self.client.post(reverse("communities:answer_invitation", args=[inv.pk]), {"answer": "accept"})
+        self.assertTrue(g.has_member(self.p))
+        # Tondo (owner) got a group notification that Pavol joined
+        self.assertTrue(self.t.notifications.filter(kind="group", text__contains="joined").exists())
+
+    def test_friends_and_profile_privacy(self):
+        self.use("a")
+        self.client.post(reverse("friends:request", args=[self.t.pk]))
+        self.t.profile_visibility = "friends"
+        self.t.save()
+        r = self.client.get(reverse("friends:profile", args=[self.t.pk]))
+        self.assertFalse(r.context["can_see"])
+        from friends.models import Friendship
+        self.client.force_login(self.t)
+        self.use("a")
+        fr = Friendship.objects.get()
+        self.client.post(reverse("friends:answer", args=[fr.pk]), {"answer": "accept"})
+        self.client.force_login(self.p)
+        r = self.client.get(reverse("friends:profile", args=[self.t.pk]))
+        self.assertTrue(r.context["can_see"])
+        self.t.profile_visibility = "private"
+        self.t.save()
+        self.assertFalse(self.client.get(reverse("friends:profile", args=[self.t.pk])).context["can_see"])
+
+    def test_home_groups_by_day_and_friend_activity(self):
+        from friends.models import Friendship
+        Friendship.objects.create(from_user=self.p, to_user=self.t, accepted=True)
+        quiet = make_match(days=1)
+        quiet.kickoff = self.m.kickoff - timedelta(minutes=30)  # earlier, but no friend activity
+        quiet.save()
+        Prediction.objects.create(user=self.t, match=self.m, home_score=1, away_score=0)
+        self.use("a")
+        r = self.client.get(reverse("matches:list"))
+        [(day, [(league, items)])] = r.context["days"]
+        self.assertEqual([m.pk for m in items], [self.m.pk, quiet.pk])  # friends' activity first
+        self.assertEqual(items[0].friend_names, ["Tondo"])
+        self.assertEqual(items[0].n_tips, 1)
+        r = self.client.get(reverse("matches:home_panel", args=[self.m.pk]))
+        self.assertContains(r, "Tondo")
+        self.assertContains(r, "data-share")
+
+    def test_notifications_events_and_preferences(self):
+        tip = Prediction.objects.create(user=self.p, match=self.m, home_score=2, away_score=1)
+        self.client.force_login(self.t)
+        self.client.post(reverse("matches:react", args=[tip.pk]), {"value": "like"})
+        self.assertTrue(self.p.notifications.filter(kind="tip", text__contains="liked").exists())
+        self.m.kickoff = timezone.now() - timedelta(hours=2)
+        self.m.status, self.m.home_score, self.m.away_score = Match.FINISHED, 2, 1
+        self.m.save()
+        self.m.evaluate()
+        self.assertTrue(self.p.notifications.filter(kind="result", text__startswith="+3").exists())
+        self.client.force_login(self.p)
+        self.use("b")
+        r = self.client.get(reverse("matches:list"))
+        self.assertTrue(r.context["unread"]["bets"])
+        self.assertContains(r, 'class="bell"')
+        # switching every type off hides the bell
+        self.client.post(reverse("notifications:settings"), {})
+        r = self.client.get(reverse("matches:list"))
+        self.assertNotContains(r, 'class="bell')
+        n = self.p.notifications.first()
+        self.client.post(reverse("notifications:settings"), {k: "on" for k in ("match", "result", "tip", "group", "favourite", "summary")})
+        r = self.client.get(reverse("notifications:open", args=[n.pk]))
+        n.refresh_from_db()
+        self.assertIsNotNone(n.read_at)
+
+    def test_time_based_notifications(self):
+        from notifications.events import refresh_for
+        self.p.favorite_teams.add(self.m.home_team)
+        refresh_for(self.p)
+        self.assertTrue(self.p.notifications.filter(kind="favourite").exists())
+        Prediction.objects.create(user=self.p, match=self.m, home_score=1, away_score=1)
+        refresh_for(self.p)
+        self.assertTrue(self.p.notifications.filter(kind="match", text__contains="Kick-off").exists())
+        count = self.p.notifications.count()
+        refresh_for(self.p)
+        self.assertEqual(self.p.notifications.count(), count)  # no duplicates

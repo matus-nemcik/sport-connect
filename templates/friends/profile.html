@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ other.nickname }}{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'friends:list' %}">{% icon "back" %}Friends</a>
+<div class="card row">
+  <div class="avatar lg">{{ other.initial }}</div>
+  <div class="grow"><h2>{{ other.nickname }}</h2>{% if other.location and can_see %}<div class="small muted">{{ other.location }}</div>{% endif %}
+    <div class="small muted">{{ other.get_profile_visibility_display }} profile</div></div>
+  {% if rel == 'friends' %}<span class="tag success">Friends</span>
+  {% elif rel == 'sent' %}<span class="tag">Request sent</span>
+  {% elif rel != 'self' %}
+  <form method="post" action="{% url 'friends:request' other.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="btn sm" type="submit">{% if rel == 'received' %}Accept request{% else %}{% icon "user-plus" %}Add friend{% endif %}</button></form>
+  {% endif %}
+</div>
+{% if can_see %}
+<section class="section">
+  <div class="section-head"><h2>Statistics</h2></div>
+  <div class="stats">
+    <div class="stat"><b>{{ stats.points }}</b><span>Points</span></div>
+    <div class="stat"><b>{{ stats.tips }}</b><span>Tips placed</span></div>
+    <div class="stat"><b>{{ stats.success_rate }}%</b><span>Success rate</span></div>
+    <div class="stat"><b>{{ stats.exact }}</b><span>Exact scores</span></div>
+  </div>
+</section>
+<section class="section">
+  <div class="section-head"><h2>Tip history</h2></div>
+  <div class="list">
+    {% for p in history %}
+    <a class="list-item" href="{% url 'matches:detail' p.match.pk %}">
+      <span class="grow"><span class="eyebrow" style="font-size:11px;display:block">{{ p.match.league }} · {{ p.match.kickoff|date:"j.n." }}</span>
+        <strong>{{ p.match.home_team }} {{ p.match.home_score }}:{{ p.match.away_score }} {{ p.match.away_team }}</strong></span>
+      <span class="bet-score">{{ p.score }}</span><span class="tag pts-{{ p.points }}">+{{ p.points }}</span>
+    </a>
+    {% empty %}<div class="empty">No evaluated tips yet.</div>{% endfor %}
+  </div>
+</section>
+{% else %}
+<div class="card empty" style="margin-top:12px">{% icon "lock" %}<strong>{% if other.profile_visibility == 'private' %}This profile is private{% else %}Only friends can see this profile{% endif %}</strong>
+  {% if other.profile_visibility == 'friends' %}Become friends to see statistics and tip history.{% endif %}</div>
+{% endif %}
+{% endblock %}

@@ -46,13 +46,6 @@
   {% include "partials/footer.html" %}
 </main>
 {% if user.is_authenticated %}
-<nav class="nav" aria-label="Main">
-  <span class="brand">Sport<span>Connect</span></span>
-  <a href="{% url 'matches:list' %}">{% icon "ball" %}Matches</a>
-  <a href="{% url 'matches:my_bets' %}">{% icon "ticket" %}My bets</a>
-  <a href="{% url 'communities:list' %}">{% icon "users" %}Groups</a>
-  <a href="{% url 'ranking' %}">{% icon "trophy" %}Ranking</a>
-  <a href="{% url 'profile' %}">{% icon "user" %}Profile</a>
-</nav>
+{% include "partials/nav.html" %}
 {% endif %}
 {% endblock %}

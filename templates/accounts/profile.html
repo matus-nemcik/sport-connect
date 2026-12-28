@@ -51,6 +51,37 @@
   <p class="help">Success rate = share of evaluated tips that earned points ({{ stats.correct }} of {{ stats.evaluated }}). Exact score 3 pts, correct winner or draw 1 pt.</p>
 </section>
 
+{% if variant_a %}
+<section class="section" id="visibility">
+  <div class="section-head"><h2>Who can see my profile</h2></div>
+  <form method="post" action="{% url 'profile_visibility' %}" class="card">
+    {% csrf_token %}
+    <div class="vis-options">
+      {% for value, label in visibility_choices %}
+      <label class="vis-option"><input type="radio" name="visibility" value="{{ value }}" {% if user.profile_visibility == value %}checked{% endif %}>
+        <span><strong>{{ label }}</strong><small>{% if value == 'private' %}Nobody sees your statistics or tip history.{% elif value == 'friends' %}Only your friends see your statistics and tip history.{% else %}Anyone who opens your profile sees them.{% endif %}</small></span></label>
+      {% endfor %}
+    </div>
+    <button class="btn" type="submit" style="margin-top:12px">Save</button>
+  </form>
+</section>
+{% endif %}
+
+{% if variant_b %}
+<section class="section" id="notifications">
+  <div class="section-head"><h2>Notifications</h2><a class="small" href="{% url 'notifications:list' %}">Open all</a></div>
+  <form method="post" action="{% url 'notifications:settings' %}" class="card">
+    {% csrf_token %}
+    {% for key, info in notification_kinds %}
+    <label class="switch-row notif-pref"><span class="notif-dot c-{{ info.1 }}" aria-hidden="true"></span><span class="grow">{{ info.0 }}</span>
+      <input type="checkbox" name="{{ key }}" class="toggle" {% if key not in notifications_off %}checked{% endif %}></label>
+    {% endfor %}
+    <p class="help">All notifications are on by default. When every type is off, the bell disappears.</p>
+    <button class="btn" type="submit">Save</button>
+  </form>
+</section>
+{% endif %}
+
 <section class="section" id="delete-account">
   <details class="card">
     <summary class="small" style="cursor:pointer;font-weight:600;color:var(--danger)">Delete account</summary>

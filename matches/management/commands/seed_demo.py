@@ -102,6 +102,12 @@ class Command(BaseCommand):
         for nick in ("Tondo", "Pavol", "Marek", "Jana", "Peter"):
             Membership.objects.get_or_create(community=friends, user=users[nick])
 
+        # version A: demo users are friends with each other (Pavol has one request waiting)
+        from friends.models import Friendship
+        for a, b, ok in [("Pavol", "Tondo", True), ("Pavol", "Marek", True), ("Tondo", "Marek", True),
+                         ("Jana", "Pavol", False), ("Peter", "Tondo", True)]:
+            Friendship.objects.get_or_create(from_user=users[a], to_user=users[b], defaults={"accepted": ok})
+
         if opts["real"]:
             self._tips_on_real_matches(users)
         elif not opts["no_matches"]:

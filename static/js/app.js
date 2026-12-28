@@ -31,8 +31,10 @@
 
   // Reactions (like / dislike) are sent in the background, so the page is not
   // reloaded and an unsaved tip in the form above is not lost.
-  document.querySelectorAll("form.reactions").forEach(function (form) {
-    form.addEventListener("submit", function (e) {
+  // delegated: also works for content loaded later (e.g. the Home panels in version A)
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form.reactions");
+    if (!form) return;
       if (!window.fetch || !e.submitter) return;  // old browsers: normal form submit
       e.preventDefault();
       var data = new FormData(form);
@@ -56,7 +58,6 @@
         })
         .catch(function () { form.submit(); })
         .finally(function () { buttons.forEach(function (b) { b.disabled = false; }); });
-    });
   });
 
   // Unsaved tip survives page reloads (e.g. switching the community) until it is saved.
@@ -100,8 +101,10 @@
       (dislikers.length ? '<span class="who dislike">' + (down ? down.outerHTML : "") + esc(dislikers.join(", ")) + "</span>" : "");
   };
 
-  document.querySelectorAll("[data-thread-toggle]").forEach(function (btn) {
-    btn.addEventListener("click", function (e) {
+  // delegated: also works for content loaded later (e.g. the Home panels in version A)
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-thread-toggle]");
+    if (!btn) return;
       var panel = document.getElementById(btn.dataset.threadToggle);
       if (!panel) return;
       e.preventDefault();
@@ -109,11 +112,12 @@
       panel.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) { var i = panel.querySelector("input[name=text]"); if (i) i.focus({ preventScroll: true }); }
-    });
   });
 
-  document.querySelectorAll("form[data-comment-form]").forEach(function (form) {
-    form.addEventListener("submit", function (e) {
+  // delegated: also works for content loaded later (e.g. the Home panels in version A)
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form[data-comment-form]");
+    if (!form) return;
       if (!window.fetch) return;
       var input = form.querySelector("input[name=text]");
       if (!input.value.trim()) { e.preventDefault(); return; }
@@ -135,7 +139,6 @@
         })
         .catch(function () { form.submit(); })
         .finally(function () { btn.disabled = false; });
-    });
   });
 })();
 
@@ -148,17 +151,20 @@
       return '<span class="person"><span class="avatar xs">' + esc(n.charAt(0).toUpperCase()) + "</span>" + esc(n) + "</span>";
     }).join("");
   }
-  document.querySelectorAll("[data-visit-toggle]").forEach(function (a) {
-    a.addEventListener("click", function (e) {
+  // delegated: also works for content loaded later (e.g. the Home panels in version A)
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-visit-toggle]");
+    if (!a) return;
       var panel = document.getElementById(a.dataset.visitToggle);
       if (!panel) return;
       e.preventDefault();
       panel.hidden = !panel.hidden;
       a.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
-    });
   });
-  document.querySelectorAll("form[data-attend]").forEach(function (form) {
-    form.addEventListener("submit", function (e) {
+  // delegated: also works for content loaded later (e.g. the Home panels in version A)
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form[data-attend]");
+    if (!form) return;
       if (!window.fetch || !e.submitter) return;
       e.preventDefault();
       var data = new FormData(form); data.append("value", e.submitter.value);
@@ -180,7 +186,6 @@
           labels[1].textContent = "Can't make it (" + res.not.length + ")";
         })
         .catch(function () { form.submit(); });
-    });
   });
 })();
 
@@ -371,5 +376,40 @@
     }
     input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(check, 500); });
     input.addEventListener("blur", check);
+  });
+})();
+
+// Version A – Home: tapping a match unrolls its tips, groups and visits right below it (FR1).
+(function () {
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("[data-home-panel]");
+    if (!link || !window.fetch) return;
+    e.preventDefault();
+    var card = link.closest(".match-card");
+    var open = card.nextElementSibling && card.nextElementSibling.classList.contains("home-panel-wrap") ? card.nextElementSibling : null;
+    if (open) { open.remove(); card.classList.remove("open"); link.setAttribute("aria-expanded", "false"); return; }
+    var wrap = document.createElement("div");
+    wrap.className = "home-panel-wrap";
+    wrap.innerHTML = '<div class="home-panel hp-loading">Loading…</div>';
+    card.after(wrap); card.classList.add("open"); link.setAttribute("aria-expanded", "true");
+    fetch(link.dataset.homePanel, { credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (html) { wrap.innerHTML = html; })
+      .catch(function () { window.location.href = link.href; });
+  });
+
+  // FR6: share a match – the phone's share sheet, or copy the link on a computer.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-share]");
+    if (!b) return;
+    var url = new URL(b.dataset.url, window.location.origin).toString();
+    if (navigator.share) {
+      navigator.share({ title: b.dataset.title, text: b.dataset.title + " – tip it on SportConnect", url: url }).catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () {
+        var box = document.querySelector(".toasts") || document.body.appendChild(Object.assign(document.createElement("div"), { className: "toasts" }));
+        box.innerHTML = '<div class="toast info">Link copied – paste it to your friends</div>';
+      });
+    } else { window.prompt("Copy this link", url); }
   });
 })();

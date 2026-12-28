@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<nav class="tabs" aria-label="Match status" style="margin-bottom:0">
+  <a href="?tab=upcoming" {% if tab == 'upcoming' %}aria-current="page"{% endif %}>Upcoming</a>
+  <a href="?tab=closed" {% if tab == 'closed' %}aria-current="page"{% endif %}>Closed</a>
+</nav>
+
+<div class="toolbar" data-toolbar>
+  <div class="toolbar-row">
+    <form method="get" role="search" class="grow">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      {% if league_code %}<input type="hidden" name="league" value="{{ league_code }}">{% endif %}
+      {% if when %}<input type="hidden" name="when" value="{{ when }}">{% endif %}
+      {% if untipped %}<input type="hidden" name="untipped" value="1">{% endif %}
+      <div class="search combo" data-club-search data-url="{% url 'matches:team_search' %}">{% icon "search" %}
+        <label class="sr-only" for="q">Search club</label>
+        <input type="search" id="q" name="q" value="{{ q }}" placeholder="Search club" autocomplete="off" enterkeyhint="search"
+               role="combobox" aria-expanded="false" aria-controls="club-results" aria-autocomplete="list">
+        <button type="button" class="search-clear" data-search-clear aria-label="Clear search" {% if not q %}hidden{% endif %}>{% icon "x" %}</button>
+      </div>
+    </form>
+    <details class="filter" data-filter>
+      <summary class="btn filter-btn">{% icon "sliders" %}Filter{% if active_filters %}<span class="badge">{{ active_filters }}</span>{% endif %}</summary>
+      <form method="get" class="filter-panel">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        <fieldset><legend class="label">League</legend>
+          <div class="check-chips">
+            <label class="check-chip"><input type="radio" name="league" value="" {% if not league_code %}checked{% endif %}><span>All</span></label>
+            {% if has_favorites %}<label class="check-chip"><input type="radio" name="league" value="fav" {% if league_code == 'fav' %}checked{% endif %}><span>{% icon "star" True %}Favourites</span></label>{% endif %}
+            {% for l in leagues %}<label class="check-chip"><input type="radio" name="league" value="{{ l.code }}" {% if league_code == l.code %}checked{% endif %}><span>{{ l.name }}</span></label>{% endfor %}
+          </div>
+        </fieldset>
+        {% if tab == 'upcoming' %}
+        <fieldset><legend class="label">When</legend>
+          <div class="check-chips">
+            {% for value, label in when_choices %}<label class="check-chip"><input type="radio" name="when" value="{{ value }}" {% if when == value %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+          </div>
+        </fieldset>
+        <label class="switch-row"><input type="checkbox" name="untipped" value="1" {% if untipped %}checked{% endif %}> Only matches I haven't tipped yet</label>
+        {% endif %}
+        <div class="row" style="margin-top:14px">
+          <button class="btn grow" type="submit">Show matches</button>
+          <a class="btn secondary" href="?tab={{ tab }}">Clear</a>
+        </div>
+      </form>
+    </details>
+  </div>
+  {# Club suggestions span the whole width of the screen, under the search row. #}
+  <ul class="combo-list club-results" id="club-results" role="listbox" hidden></ul>
+  <div class="chips" aria-label="Quick filter by league">
+    <a class="chip" href="?tab={{ tab }}{% if q %}&q={{ q|urlencode }}{% endif %}" {% if not league_code %}aria-current="true"{% endif %}>All</a>
+    {% if has_favorites %}<a class="chip" href="?tab={{ tab }}&league=fav{% if q %}&q={{ q|urlencode }}{% endif %}" {% if league_code == 'fav' %}aria-current="true"{% endif %}>{% icon "star" True %}Favourites</a>{% endif %}
+    {% for l in leagues %}
+    <a class="chip" href="?tab={{ tab }}&league={{ l.code }}{% if q %}&q={{ q|urlencode }}{% endif %}" {% if league_code == l.code %}aria-current="true"{% endif %}>{{ l.name }}</a>
+    {% endfor %}
+  </div>
+  {% if when or untipped %}
+  <div class="active-filters small">
+    {% if when %}<span class="tag primary">{% for v, label in when_choices %}{% if v == when %}{{ label }}{% endif %}{% endfor %}</span>{% endif %}
+    {% if untipped %}<span class="tag primary">Not tipped yet</span>{% endif %}
+    <a href="?tab={{ tab }}{% if league_code %}&league={{ league_code }}{% endif %}">Clear</a>
+  </div>
+  {% endif %}
+</div>
+
+{% for day, leagues in days %}
+<section class="home-day">
+  <div class="day-head">{{ day|date:"l j. F" }}</div>
+  {% for league, items in leagues %}
+  <div class="league-head home-league">
+    <span class="eyebrow">{% if league.emblem_url %}<img src="{{ league.emblem_url }}" alt="">{% endif %}{{ league.name }}</span>
+    {% if league.pk in fav_league_ids %}{% fav_star "league" league True %}{% else %}{% fav_star "league" league False %}{% endif %}
+  </div>
+  {% for m in items %}{% include "matches/_card.html" with home_mode=True %}{% endfor %}
+  {% endfor %}
+</section>
+{% empty %}
+<div class="card empty" style="margin-top:12px">
+  {% if q or league_code or when or untipped %}<strong>No matches found</strong>Try another club or <a href="?tab={{ tab }}">clear the filters</a>.
+  {% else %}<strong>No matches</strong>New fixtures are loaded automatically.{% endif %}
+</div>
+{% endfor %}
+{% endblock %}
