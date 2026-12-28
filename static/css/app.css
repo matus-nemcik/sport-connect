@@ -661,3 +661,5 @@ input.toggle:checked::after { transform: translateX(18px); }
 @media (hover: hover) { .going-sum:hover .going-bubble, .going-link:focus + .going-bubble { display: block; } }
 .going-groups { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .going-groups .tag { font-size: 11px; }
+.hp-mytip .hp-more { color: var(--primary); font-weight: 600; }
+.hp-mytip .hp-more:hover { color: var(--primary); text-decoration: underline; }
