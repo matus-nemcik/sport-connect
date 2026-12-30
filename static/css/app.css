@@ -667,3 +667,9 @@ input.toggle:checked::after { transform: translateX(18px); }
 .hp-who { flex-direction: row; align-items: baseline; gap: 6px; }
 .hp-who .user-link { flex: none; }
 .hp-note { flex: 1; min-width: 0; max-width: 60%; }
+.friend-state { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.friend-row { padding-right: 6px; }
+.friend-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.friend-row .icon-btn { color: var(--muted); width: 34px; height: 34px; background: transparent; border: 1px solid var(--line); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; padding: 0; box-shadow: none; }
+.friend-row .icon-btn svg { width: 16px; height: 16px; }
+.friend-row .icon-btn:hover { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); }

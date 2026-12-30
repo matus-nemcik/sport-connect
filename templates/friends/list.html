@@ -61,11 +61,16 @@
   <div class="section-head"><h2>My friends</h2><span class="small muted">{{ friends|length }}</span></div>
   <div class="list">
     {% for f in friends %}
-    <a class="list-item" href="{% url 'friends:profile' f.pk %}">
-      <span class="avatar">{{ f.initial }}</span>
-      <span class="grow"><strong>{{ f.nickname }}</strong><span class="small muted" style="display:block">{{ f.s.tips|default:0 }} tips · {{ f.s.success_rate|default:0 }}% success</span></span>
-      <span class="points">{{ f.s.points|default:0 }}<small>pts</small></span>{% icon "chevron" %}
-    </a>
+    <div class="list-item friend-row">
+      <a class="friend-link" href="{% url 'friends:profile' f.pk %}">
+        <span class="avatar">{{ f.initial }}</span>
+        <span class="grow"><strong>{{ f.nickname }}</strong><span class="small muted" style="display:block">{{ f.s.tips|default:0 }} tips · {{ f.s.success_rate|default:0 }}% success</span></span>
+        <span class="points">{{ f.s.points|default:0 }}<small>pts</small></span>
+      </a>
+      <form method="post" action="{% url 'friends:remove' f.pk %}" data-confirm="Remove {{ f.nickname }} from your friends?">{% csrf_token %}
+        <input type="hidden" name="next" value="/friends/">
+        <button class="icon-btn" type="submit" aria-label="Remove {{ f.nickname }} from friends" title="Remove friend">{% icon "x" %}</button></form>
+    </div>
     {% empty %}<div class="empty"><strong>No friends yet</strong>Use “Add friends” to find people by nickname or email.</div>{% endfor %}
   </div>
 </section>

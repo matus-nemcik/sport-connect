@@ -716,3 +716,17 @@ class ProfileUpcomingTests(TestCase):
         r = self.client.get(reverse("friends:profile", args=[t.pk]))
         self.assertEqual([m.pk for m in r.context["upcoming"]], [soon.pk])
         self.assertContains(r, "Evaluated tips")
+
+
+class RemoveFriendTests(TestCase):
+    def test_either_side_can_remove(self):
+        from friends.models import Friendship, friend_ids
+        p = User.objects.create_user("p7@x.sk", "pw", nickname="Pavol")
+        t = User.objects.create_user("t7@x.sk", "pw", nickname="Tondo")
+        Friendship.objects.create(from_user=t, to_user=p, accepted=True)
+        self.client.force_login(p)
+        self.client.get(reverse("variant", args=["a"]))
+        self.assertContains(self.client.get(reverse("friends:profile", args=[t.pk])), "Remove friend")
+        r = self.client.post(reverse("friends:remove", args=[t.pk]), {"next": "/friends/"})
+        self.assertRedirects(r, "/friends/", fetch_redirect_response=False)
+        self.assertEqual(list(friend_ids(p)), [])

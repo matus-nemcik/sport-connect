@@ -74,9 +74,13 @@ def answer_request(request, pk):
 @only("a")
 @require_POST
 def remove(request, user_id):
-    Friendship.objects.filter(Q(from_user=request.user, to_user_id=user_id) | Q(from_user_id=user_id, to_user=request.user)).delete()
-    messages.info(request, "Removed")
-    return redirect(request.POST.get("next") or "friends:list")
+    """Remove a friend, or cancel a sent request. Works for both sides of the friendship."""
+    other = get_object_or_404(User, pk=user_id)
+    was_friend = relation(request.user, other) == "friends"
+    Friendship.objects.filter(Q(from_user=request.user, to_user=other) | Q(from_user=other, to_user=request.user)).delete()
+    messages.info(request, f"{other.nickname} was removed from your friends." if was_friend else "Request cancelled.")
+    nxt = request.POST.get("next", "")
+    return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "friends:list")
 
 
 @login_required

@@ -7,7 +7,10 @@
   <div class="avatar lg">{{ other.initial }}</div>
   <div class="grow"><h2>{{ other.nickname }}</h2>{% if other.location and can_see %}<div class="small muted">{{ other.location }}</div>{% endif %}
     <div class="small muted">{{ other.get_profile_visibility_display }} profile</div></div>
-  {% if rel == 'friends' %}<span class="tag success">Friends</span>
+  {% if rel == 'friends' %}<div class="friend-state"><span class="tag success">Friends</span>
+    <form method="post" action="{% url 'friends:remove' other.pk %}" data-confirm="Remove {{ other.nickname }} from your friends?">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="link-btn small danger" type="submit">Remove friend</button></form></div>
   {% elif rel == 'sent' %}<span class="tag">Request sent</span>
   {% elif rel != 'self' %}
   <form method="post" action="{% url 'friends:request' other.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
